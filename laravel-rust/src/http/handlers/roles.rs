@@ -81,6 +81,9 @@ pub struct StoreRole {
     pub expires_at: Option<String>,
     pub listed: Option<String>,
     pub save_as_template: Option<String>,
+    #[validate(max_length(64))]
+    pub opportunity_ref: Option<String>,
+    pub representation_required: Option<String>,
     #[validate(required, min_items(1))]
     pub fields: Vec<String>,
     pub jd: Option<UploadedFile>,
@@ -126,6 +129,8 @@ pub async fn store(
         expires_at: parse_expiry(form.expires_at)?,
         field_keys: form.fields,
         include_defaults: Some(false),
+        opportunity_ref: form.opportunity_ref,
+        representation_required: form.representation_required.is_some(),
     };
     let request_id = requests::create(&ctx, input.clone()).await?;
 
@@ -217,6 +222,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<U
                 "employmentType": role.employment_type, "workArrangement": role.work_arrangement,
                 "salaryMin": role.salary_min, "salaryMax": role.salary_max, "salaryPeriod": role.salary_period,
                 "expiresAt": role.expires_at, "listed": role.listed,
+                "opportunityRef": role.opportunity_ref, "representationRequired": role.representation_required,
             }),
             fields => fields,
             submissions => submissions,

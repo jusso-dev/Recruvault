@@ -329,6 +329,25 @@ export default function CreateRole({ shell, templates, selected, canManageTempla
                                     Leave blank for the 14-day default. The link stops working after this.
                                 </p>
                             </div>
+                            <div>
+                                <Label htmlFor="opportunityRef">Buyer opportunity reference (optional)</Label>
+                                <Input
+                                    id="opportunityRef"
+                                    name="opportunity_ref"
+                                    maxLength={64}
+                                    placeholder="LH-08685"
+                                    aria-describedby="opportunityRefHelp"
+                                />
+                                <p id="opportunityRefHelp" className="mt-1 text-xs text-stone-500">
+                                    The buyer&apos;s ID for this opportunity, such as a BuyICT reference. Candidates
+                                    must give you the right to represent them for it, and they are warned if another
+                                    agency already holds that right.
+                                </p>
+                            </div>
+                            <label className="flex items-center gap-2 text-sm">
+                                <input type="checkbox" name="representation_required" />
+                                Representation consent required (even without an opportunity reference)
+                            </label>
                             <label className="flex items-center gap-2 text-sm">
                                 <input type="checkbox" name="listed" />
                                 List this role (discoverable to seekers you engage with, never a public board)

@@ -11,10 +11,11 @@ use crate::api::{self, ApiResult, IntoApi, bad_request, created, ok};
 use crate::audit::{self, Entry};
 use crate::domain::fields::status_label;
 use crate::domain::matching::{self, Profile};
+use crate::domain::representation;
 use crate::domain::requests::{self as roles, NewRequest, Recipient};
 use crate::domain::review::can_manage_request;
 use crate::domain::wallet;
-use crate::models::{ActorType, ViewMode};
+use crate::models::{ActorType, Submission, ViewMode};
 
 fn body<T: for<'de> Deserialize<'de>>(value: serde_json::Value) -> Result<T, Response> {
     serde_json::from_value(value).map_err(|_| bad_request("Invalid JSON body."))
@@ -37,7 +38,8 @@ pub async fn list_roles(request: Request) -> ApiResult {
         caller.ctx.can(Permission::SubmissionsViewAll),
     );
     let rows = db::query!(
-        "SELECT id, title, location, employment_type, work_arrangement, salary_min, salary_max, salary_period, skills, status, listed, expires_at, created_at
+        "SELECT id, title, location, employment_type, work_arrangement, salary_min, salary_max, salary_period, skills, status, listed, expires_at, created_at,
+                opportunity_ref, representation_required
          FROM requests WHERE org_id = {org_id} AND ({all} OR created_by = {user_id}) ORDER BY created_at DESC"
     )
     .select()
@@ -54,6 +56,7 @@ pub async fn list_roles(request: Request) -> ApiResult {
                 "salaryPeriod": r.try_get::<Option<String>>("salary_period")?, "skills": r.try_get::<JsonColumn<Vec<String>>>("skills")?.0,
                 "status": r.try_get::<String>("status")?, "listed": r.try_get::<bool>("listed")?,
                 "expiresAt": r.try_get::<Option<laravel::time::Timestamp>>("expires_at")?, "createdAt": r.try_get::<laravel::time::Timestamp>("created_at")?,
+                "opportunityRef": r.try_get::<Option<String>>("opportunity_ref")?, "representationRequired": r.try_get::<bool>("representation_required")?,
             }))
         })
         .collect::<laravel::Result<_>>()
@@ -84,6 +87,9 @@ struct CreateRole {
     #[serde(default)]
     field_keys: Vec<String>,
     include_defaults: Option<bool>,
+    opportunity_ref: Option<String>,
+    #[serde(default)]
+    representation_required: bool,
 }
 
 pub async fn create_role(request: Request) -> ApiResult {
@@ -118,6 +124,8 @@ pub async fn create_role(request: Request) -> ApiResult {
             expires_at: input.expires_at,
             field_keys: input.field_keys,
             include_defaults: Some(input.include_defaults != Some(false)),
+            opportunity_ref: input.opportunity_ref,
+            representation_required: input.representation_required,
         },
     )
     .await
@@ -144,6 +152,7 @@ pub async fn show_role(Params(id): Params<String>, request: Request) -> ApiResul
         "salaryMin": role.salary_min, "salaryMax": role.salary_max, "salaryPeriod": role.salary_period,
         "status": role.status, "listed": role.listed, "jdViewMode": role.jd_view_mode, "jdDocumentId": role.jd_document_id,
         "expiresAt": role.expires_at, "createdAt": role.created_at,
+        "opportunityRef": role.opportunity_ref, "representationRequired": role.representation_required,
         "fields": fields.iter().map(|f| json!({ "key": f.name, "type": f.kind, "label": f.label, "required": f.required })).collect::<Vec<_>>(),
     }))
 }
@@ -154,18 +163,47 @@ struct StatusBody {
     status: String,
 }
 
+/// Changes a role's status, its opportunity reference, or whether representation consent is
+/// required. A `null` opportunityRef clears it.
 pub async fn update_role(Params(id): Params<String>, request: Request) -> ApiResult {
     let caller = api::org_caller(&request, Some(Permission::RequestsCreate), "roles:write")
         .await
         .api()?;
     let id = parse_id(&id, "Request")?;
-    let input: StatusBody = body(
-        request
-            .json::<serde_json::Value>()
-            .map_err(|_| bad_request("Invalid JSON body."))?,
-    )?;
-    roles::set_status(&caller.ctx, id, &input.status).await.api()?;
-    ok(json!({ "id": id, "status": input.status }))
+    let input: serde_json::Value = request
+        .json::<serde_json::Value>()
+        .map_err(|_| bad_request("Invalid JSON body."))?;
+    let reference = match input.get("opportunityRef") {
+        None => None,
+        Some(serde_json::Value::Null) => Some(None),
+        Some(serde_json::Value::String(raw)) => Some(Some(raw.as_str())),
+        Some(_) => return Err(bad_request("opportunityRef must be a string or null.")),
+    };
+    let required = match input.get("representationRequired") {
+        None => None,
+        Some(serde_json::Value::Bool(flag)) => Some(*flag),
+        Some(_) => return Err(bad_request("representationRequired must be a boolean.")),
+    };
+    let status = input.get("status").and_then(|s| s.as_str());
+
+    if reference.is_some() || required.is_some() {
+        representation::update_settings(&caller.ctx, id, reference, required)
+            .await
+            .api()?;
+    }
+    if status.is_some() || (reference.is_none() && required.is_none()) {
+        roles::set_status(&caller.ctx, id, status.unwrap_or_default())
+            .await
+            .api()?;
+    }
+    let role = crate::models::JobRequest::find(id)
+        .await
+        .api()?
+        .ok_or_else(|| api::error_response(laravel::abort_with(404, "Request not found.")))?;
+    ok(json!({
+        "id": id, "status": role.status, "opportunityRef": role.opportunity_ref,
+        "representationRequired": role.representation_required,
+    }))
 }
 
 #[derive(Deserialize)]
@@ -211,23 +249,21 @@ pub async fn role_submissions(Params(id): Params<String>, request: Request) -> A
         )));
     }
 
-    let rows = db::query!(
-        "SELECT id, status, submitted_at, created_at FROM submissions WHERE request_id = {id} AND purged_at IS NULL ORDER BY created_at DESC"
-    )
-    .select()
-    .await
-    .api()?;
-    let submissions: Vec<serde_json::Value> = rows
-        .iter()
-        .map(|r| {
-            Ok(json!({
-                "id": r.try_get::<Uuid>("id")?, "status": r.try_get::<String>("status")?,
-                "submittedAt": r.try_get::<Option<laravel::time::Timestamp>>("submitted_at")?,
-                "createdAt": r.try_get::<laravel::time::Timestamp>("created_at")?,
-            }))
-        })
-        .collect::<laravel::Result<_>>()
+    let rows = Submission::query()
+        .filter(Submission::request_id.eq(id) & Submission::purged_at.is_null())
+        .order_by(Submission::created_at.desc())
+        .get()
+        .await
         .api()?;
+    let mut submissions = Vec::new();
+    for submission in &rows {
+        let representation = representation::status_for(submission, &role).await.api()?;
+        submissions.push(json!({
+            "id": submission.id, "status": submission.status,
+            "submittedAt": submission.submitted_at, "createdAt": submission.created_at,
+            "representation": representation,
+        }));
+    }
 
     ok(json!({ "submissions": submissions }))
 }
@@ -242,10 +278,18 @@ pub async fn update_submission(Params(id): Params<String>, request: Request) -> 
             .json::<serde_json::Value>()
             .map_err(|_| bad_request("Invalid JSON body."))?,
     )?;
-    roles::set_submission_status(&caller.ctx, id, &input.status)
+    let request_id = roles::set_submission_status(&caller.ctx, id, &input.status)
         .await
         .api()?;
-    ok(json!({ "id": id, "status": input.status }))
+    let (submission, role) = (
+        Submission::find(id).await.api()?,
+        crate::models::JobRequest::find(request_id).await.api()?,
+    );
+    let representation = match (submission, role) {
+        (Some(submission), Some(role)) => Some(representation::status_for(&submission, &role).await.api()?),
+        _ => None,
+    };
+    ok(json!({ "id": id, "status": input.status, "representation": representation }))
 }
 
 #[derive(Deserialize)]

@@ -4,6 +4,7 @@ pub mod links;
 pub mod matching;
 pub mod organisations;
 pub mod reports;
+pub mod representation;
 pub mod requests;
 pub mod responses;
 pub mod retention;

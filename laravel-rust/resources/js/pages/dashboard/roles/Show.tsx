@@ -31,6 +31,8 @@ interface Props {
         salaryPeriod: string | null;
         expiresAt: string | null;
         listed: boolean;
+        opportunityRef: string | null;
+        representationRequired: boolean;
     };
     fields: { id: string; label: string; sensitive: boolean; required: boolean }[];
     submissions: {
@@ -71,6 +73,7 @@ export default function ShowRole({ shell, role, fields, submissions, deliveries,
                                 <span>Expires {new Date(role.expiresAt).toLocaleDateString('en-AU')}</span>
                             )}
                             <span>{role.listed ? 'Listed' : 'Private (link-only)'}</span>
+                            {role.opportunityRef && <span className="font-mono">{role.opportunityRef}</span>}
                         </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -149,6 +152,37 @@ export default function ShowRole({ shell, role, fields, submissions, deliveries,
                                     </div>
                                     <Button type="submit" variant="secondary">
                                         Update
+                                    </Button>
+                                </ActionForm>
+                                <ActionForm
+                                    action={`/dashboard/requests/${role.id}/representation`}
+                                    method="patch"
+                                    className="space-y-3 border-t border-stone-100 pt-4"
+                                >
+                                    <div>
+                                        <Label htmlFor="opportunityRef">Buyer opportunity reference</Label>
+                                        <Input
+                                            id="opportunityRef"
+                                            name="opportunity_ref"
+                                            maxLength={64}
+                                            placeholder="LH-08685"
+                                            defaultValue={role.opportunityRef ?? ''}
+                                        />
+                                    </div>
+                                    <label className="flex items-center gap-2 text-sm">
+                                        <input
+                                            type="checkbox"
+                                            name="representation_required"
+                                            defaultChecked={role.representationRequired}
+                                        />
+                                        Representation consent required
+                                    </label>
+                                    <p className="text-xs text-stone-500">
+                                        With a reference or this setting, candidates give you the right to represent
+                                        them, and you can&apos;t shortlist them without it.
+                                    </p>
+                                    <Button type="submit" variant="secondary">
+                                        Save representation settings
                                     </Button>
                                 </ActionForm>
                             </CardContent>

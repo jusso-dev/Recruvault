@@ -142,6 +142,7 @@ pub async fn overview(Authenticated(user): Authenticated<User>) -> laravel::Resu
                 { "label": "Placed", "value": count(&["placed"]), "tone": "placed" },
             ]),
             recent => recent,
+            representations => crate::domain::representation::for_candidate(&ctx, user.email_verified).await?,
         },
     ))
 }
@@ -450,6 +451,7 @@ pub async fn roles(Authenticated(user): Authenticated<User>, Query(query): Query
                 "q": query.q.unwrap_or_default(), "location": location, "employment": employment,
                 "view": view, "minSalary": query.min_salary.unwrap_or_default(), "sort": sort,
             }),
+            representations => crate::domain::representation::for_candidate(&ctx, user.email_verified).await?,
         },
     ))
 }

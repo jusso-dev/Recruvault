@@ -7,6 +7,7 @@ use crate::http::handlers::{
     magic_links, organisations, passkeys, passwords, registrations, roles, seeker, sessions, submissions, vault,
     verification, wallet,
 };
+use crate::http::handlers::{representation_consents, role_representation};
 
 pub fn routes(route: &mut Router) {
     route.get("/", landing::show);
@@ -135,6 +136,9 @@ pub fn routes(route: &mut Router) {
         route.post("/vault/rotate", vault::rotate);
         route.post("/vault/rotate/cancel", vault::cancel_rotation);
         route.post("/vault/legacy-migration", vault::migrate_legacy);
+
+        route.patch("/dashboard/requests/{id}/representation", role_representation::update);
+        route.delete("/representation-consents/{id}", representation_consents::destroy);
     });
 
     route

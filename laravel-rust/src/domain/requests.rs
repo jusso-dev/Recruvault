@@ -47,6 +47,9 @@ pub struct NewRequest {
     pub field_keys: Vec<String>,
     /// Adds resume and cover letter unless explicitly `false`.
     pub include_defaults: Option<bool>,
+    pub opportunity_ref: Option<String>,
+    #[serde(default)]
+    pub representation_required: bool,
 }
 
 fn validate(input: &NewRequest) -> laravel::Result<(String, Vec<String>, BTreeSet<String>)> {
@@ -99,6 +102,7 @@ fn validate(input: &NewRequest) -> laravel::Result<(String, Vec<String>, BTreeSe
 
 pub async fn create(ctx: &OrgContext, input: NewRequest) -> laravel::Result<Uuid> {
     let (title, skills, keys) = validate(&input)?;
+    let opportunity_ref = crate::domain::representation::normalise_ref(input.opportunity_ref.as_deref())?;
     let listed = input.listed;
     let jd_view_mode = input.jd_view_mode.unwrap_or(ViewMode::ViewOnly);
 
@@ -121,6 +125,8 @@ pub async fn create(ctx: &OrgContext, input: NewRequest) -> laravel::Result<Uuid
             consent_required: true,
             consent_purpose: input.consent_purpose.clone(),
             jd_view_mode,
+            opportunity_ref: opportunity_ref.clone(),
+            representation_required: input.representation_required,
         })
         .await?;
 
@@ -361,6 +367,7 @@ pub async fn set_submission_status(ctx: &OrgContext, submission_id: Uuid, status
     if submission.status == crate::models::SubmissionStatus::Withdrawn {
         return Err(laravel::abort_with(409, "This application was withdrawn."));
     }
+    crate::domain::representation::guard_progression(ctx, &submission, &request, status).await?;
 
     let now: Timestamp = laravel::now().into();
     db::query!("UPDATE submissions SET status = {status}, updated_at = {now} WHERE id = {submission_id}")

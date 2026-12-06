@@ -13,6 +13,7 @@ use crate::audit::{self, Entry};
 use crate::crypto::keys;
 use crate::domain::fields;
 use crate::domain::links::{self, OtpCheck, OtpIssue};
+use crate::domain::representation::{self, Candidate};
 use crate::domain::responses::{self, Response as LinkResponse, Upload};
 use crate::http::RequestMeta;
 use crate::mail::{self, OrgSender};
@@ -201,9 +202,25 @@ pub async fn respond(Params(token): Params<String>, request: Request) -> laravel
         options.insert(field.id, list);
     }
 
+    let candidate_account = candidate_for(&request).await?;
+    let representation = if representation::is_required(&role) {
+        let candidate = Candidate {
+            account_id: candidate_account,
+            email: Some(&at.recipient_email),
+        };
+        json!({
+            "noticeVersion": representation::NOTICE_VERSION,
+            "notice": representation::notice(&org.name, &role),
+            "opportunityRef": role.opportunity_ref,
+            "duplicate": representation::has_duplicate(&role, &candidate).await?,
+        })
+    } else {
+        serde_json::Value::Null
+    };
+
     // Wallet pre-fill for a signed-in, unlocked job seeker...
     let mut prefill: HashMap<Uuid, serde_json::Value> = HashMap::new();
-    if let Some(candidate) = candidate_for(&request).await? {
+    if let Some(candidate) = candidate_account {
         let items = WalletItem::query()
             .filter(WalletItem::candidate_account_id.eq(candidate))
             .get()
@@ -261,6 +278,7 @@ pub async fn respond(Params(token): Params<String>, request: Request) -> laravel
             jdDocumentId => jd.map(|d| d.id),
             ndaViewable => nda.is_some_and(|d| d.scan_status == crate::models::ScanStatus::Clean),
             watermark => watermark,
+            representation => representation,
         },
     )
     .into_response())
@@ -278,6 +296,10 @@ pub struct SubmitForm {
     pub nda_document_id: Option<String>,
     #[serde(default)]
     pub wallet_items_used: Vec<String>,
+    pub representation: Option<String>,
+    #[validate(max_length(32))]
+    pub representation_expires_at: Option<String>,
+    pub representation_duplicate_ack: Option<String>,
 }
 
 fn parse_ids<V>(map: HashMap<String, V>) -> HashMap<Uuid, V> {
@@ -316,6 +338,13 @@ pub async fn submit(
         nda: form.nda.is_some(),
         nda_document_id: form.nda_document_id.and_then(|id| id.parse().ok()),
         wallet_items_used: form.wallet_items_used.iter().filter_map(|id| id.parse().ok()).collect(),
+        representation: match form.representation {
+            Some(_) => Some(representation::Grant {
+                expires_at: representation::parse_expiry(form.representation_expires_at.as_deref())?,
+                duplicate_acknowledged: form.representation_duplicate_ack.is_some(),
+            }),
+            None => None,
+        },
     };
     responses::submit(&at, candidate, response).await?;
 

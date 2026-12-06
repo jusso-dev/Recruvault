@@ -3,6 +3,7 @@ import { ArrowUpRight, CheckCircle2, ChevronRight, CircleAlert, FileClock, LockK
 
 import { AppShell, type Shell } from '@/components/app-shell';
 import { DistributionChart, MetricLedger, TrendChart, type DistributionItem } from '@/components/dashboard-visuals';
+import { RepresentationList, type RepresentationGrant } from '@/components/representation';
 import { Badge, ButtonLink, Card, CardContent, statusBadgeVariant } from '@/components/ui';
 import { applicationStatusLabel } from '@/lib/application-status';
 
@@ -26,9 +27,18 @@ interface Props {
     activity: { start: string; value: number }[];
     distribution: DistributionItem[];
     recent: { id: string; status: string; requestTitle: string; orgName: string; expiresAt: string | null }[];
+    representations: RepresentationGrant[];
 }
 
-export default function Overview({ shell, firstName, metrics, activity, distribution, recent }: Props) {
+export default function Overview({
+    shell,
+    firstName,
+    metrics,
+    activity,
+    distribution,
+    recent,
+    representations,
+}: Props) {
     const points = activity.map((month) => ({
         label: new Date(month.start).toLocaleDateString('en-AU', { month: 'short' }),
         value: month.value,
@@ -256,6 +266,12 @@ export default function Overview({ shell, firstName, metrics, activity, distribu
                         </CardContent>
                     </Card>
                 </section>
+
+                <Card>
+                    <CardContent>
+                        <RepresentationList grants={representations} />
+                    </CardContent>
+                </Card>
             </div>
         </AppShell>
     );

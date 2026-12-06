@@ -71,6 +71,7 @@ pub async fn show(
     )
     .await?;
 
+    let representation = crate::domain::representation::status_for(&review.submission, &review.request).await?;
     let submission = &review.submission;
     Ok(inertia::render(
         "dashboard/submissions/Show",
@@ -88,6 +89,7 @@ pub async fn show(
             shares => shares,
             canSetStatus => ctx.can(Permission::SubmissionsViewOwn),
             canDelete => ctx.can(Permission::DeletionAction),
+            representation => representation,
         },
     ))
 }

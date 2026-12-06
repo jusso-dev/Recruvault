@@ -1,5 +1,6 @@
 import { ActionForm } from '@/components/action-form';
 import { AppShell, type Shell } from '@/components/app-shell';
+import { DuplicateBadge, RepresentationBadge, type RepresentationStatus } from '@/components/representation';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Select, statusBadgeVariant } from '@/components/ui';
 import { applicationStatusLabel } from '@/lib/application-status';
 
@@ -20,6 +21,7 @@ interface Props {
     shares: { userId: string; name: string; email: string; createdAt: string }[];
     canSetStatus: boolean;
     canDelete: boolean;
+    representation: RepresentationStatus;
 }
 
 export default function ShowSubmission({
@@ -32,6 +34,7 @@ export default function ShowSubmission({
     shares,
     canSetStatus,
     canDelete,
+    representation,
 }: Props) {
     return (
         <AppShell title={`Submission: ${roleTitle}`} shell={shell}>
@@ -48,6 +51,51 @@ export default function ShowSubmission({
                         {applicationStatusLabel(submission.status)}
                     </Badge>
                 </div>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Right to represent</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-2 text-sm">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <RepresentationBadge status={representation.status} />
+                            {representation.duplicate && <DuplicateBadge />}
+                            {representation.opportunityRef && (
+                                <span className="font-mono text-xs text-stone-600">
+                                    {representation.opportunityRef}
+                                </span>
+                            )}
+                        </div>
+                        {representation.grantedAt && (
+                            <p className="tnum text-xs text-stone-500">
+                                Given {new Date(representation.grantedAt).toLocaleDateString('en-AU')}
+                                {representation.expiresAt &&
+                                    ` · ends ${new Date(representation.expiresAt).toLocaleDateString('en-AU')}`}
+                            </p>
+                        )}
+                        {representation.required && representation.status !== 'active' && (
+                            <p className="text-stone-700">
+                                You can&apos;t move this candidate to shortlist or later until they give you the right
+                                to represent them. Send them a new secure link to ask.
+                            </p>
+                        )}
+                        {representation.duplicate && (
+                            <p
+                                role="status"
+                                className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900"
+                            >
+                                Another representation exists for this opportunity. Buyers usually withdraw every
+                                submission when two agencies put forward the same candidate. Check with the candidate
+                                before you submit.
+                            </p>
+                        )}
+                        {!representation.required && representation.status === 'missing' && (
+                            <p className="text-xs text-stone-500">
+                                This role doesn&apos;t require representation consent.
+                            </p>
+                        )}
+                    </CardContent>
+                </Card>
 
                 {submission.purgedAt ? (
                     <Card>

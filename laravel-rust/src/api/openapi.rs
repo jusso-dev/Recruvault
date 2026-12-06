@@ -31,22 +31,49 @@ pub fn document() -> Value {
         "servers": [{ "url": format!("{app_url}/api/v1") }],
         "components": {
             "securitySchemes": { "bearerAuth": { "type": "http", "scheme": "bearer", "description": "An `rv_` API key." } },
-            "x-scopes": scopes::ALL.iter().map(|s| json!({ "scope": s, "description": scopes::description(s) })).collect::<Vec<_>>()
+            "x-scopes": scopes::ALL.iter().map(|s| json!({ "scope": s, "description": scopes::description(s) })).collect::<Vec<_>>(),
+            "schemas": representation_schemas()
         },
         "paths": {
             "/me/key": { "get": op("Describe the presented API key", "any", "keys") },
             "/requests": { "get": op("List roles", "roles:read", "roles"), "post": op("Create a role", "roles:write", "roles") },
-            "/requests/{id}": { "get": op("Read a role", "roles:read", "roles"), "patch": op("Change a role's status", "roles:write", "roles") },
+            "/requests/{id}": { "get": op("Read a role", "roles:read", "roles"), "patch": op("Change a role's status, opportunityRef, or representationRequired", "roles:write", "roles") },
             "/requests/{id}/send": { "post": op("Send a role's secure link", "invitations:send", "roles") },
             "/requests/{id}/jd": { "post": op("Upload a job description (PDF or .docx)", "jd:write", "roles") },
             "/requests/{id}/nda": { "post": op("Upload an NDA (PDF or .docx)", "jd:write", "roles") },
             "/requests/{id}/submissions": { "get": op("List submission metadata", "submissions:read", "submissions") },
-            "/submissions/{id}": { "patch": op("Move an application to a stage", "submissions:write", "submissions") },
+            "/submissions/{id}": { "patch": op("Move an application to a stage (shortlist or later needs active representation consent; 409 otherwise)", "submissions:write", "submissions") },
             "/match": { "post": op("Match opted-in candidates by opaque handle", "match:read", "matching") },
             "/reports/recruiter": { "get": op("Recruiter pipeline report", "reports:read", "reports") },
             "/me/profile": { "get": op("Read the discovery profile", "profile:read", "job seeker"), "patch": op("Update the discovery profile", "profile:write", "job seeker") },
             "/me/applications": { "get": op("List your applications", "applications:read", "job seeker") },
             "/me/documents": { "get": op("List career-document metadata", "documents:read", "job seeker") }
+        }
+    })
+}
+
+/// Right-to-represent fields on roles and submissions.
+fn representation_schemas() -> Value {
+    json!({
+        "RoleRepresentation": {
+            "type": "object",
+            "description": "Fields on role resources. Send them on POST /requests or PATCH /requests/{id}.",
+            "properties": {
+                "opportunityRef": { "type": ["string", "null"], "maxLength": 64, "description": "The buyer's opportunity ID, such as BuyICT LH-08685. Trimmed and upper-cased." },
+                "representationRequired": { "type": "boolean", "description": "Ask candidates for representation consent even without an opportunityRef." }
+            }
+        },
+        "RepresentationStatus": {
+            "type": "object",
+            "description": "The `representation` field on submission resources.",
+            "properties": {
+                "required": { "type": "boolean" },
+                "status": { "type": "string", "enum": ["active", "revoked", "expired", "missing"] },
+                "duplicate": { "type": "boolean", "description": "Another representation exists for this opportunity. The other agency is never named." },
+                "opportunityRef": { "type": ["string", "null"] },
+                "grantedAt": { "type": ["string", "null"], "format": "date-time" },
+                "expiresAt": { "type": ["string", "null"], "format": "date-time" }
+            }
         }
     })
 }
