@@ -3,7 +3,7 @@ use laravel::http::middleware::{PreventRequestForgery, Throttle, ValidateSignatu
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    api_keys, backups, documents, exports, landing, links, magic_links, organisations, passkeys, passwords,
+    api_keys, backups, dashboard, documents, exports, landing, links, magic_links, organisations, passkeys, passwords,
     registrations, sessions, vault, verification, wallet,
 };
 
@@ -65,6 +65,7 @@ pub fn routes(route: &mut Router) {
         route.post("/organisations", organisations::store);
         route.post("/invite/{token}", organisations::accept);
 
+        route.get("/dashboard", dashboard::index);
         route.post("/dashboard/settings/invitations", organisations::invite);
         route.delete("/dashboard/settings/invitations/{id}", organisations::revoke_invitation);
         route.patch("/dashboard/settings/members/{id}", organisations::update_member);

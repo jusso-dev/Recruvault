@@ -2,6 +2,7 @@
 //! and ownership checks live here, not in the UI.
 
 use laravel::db;
+use laravel::errors::Status;
 use laravel::str::Uuid;
 use serde::Serialize;
 
@@ -9,48 +10,56 @@ use crate::access::rbac::{Permission, can};
 use crate::crypto::{keys, unlock};
 use crate::models::{CandidateAccount, OrgRole, User};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, thiserror::Error, Status)]
 #[serde(rename_all = "snake_case")]
 pub enum Denied {
+    #[error("Sign in required.")]
+    #[status(401)]
     SignIn,
+    #[error("This page needs a different account type.")]
+    #[status(403)]
     WrongAccount,
+    #[error("Verify your email address before continuing.")]
+    #[status(403)]
     VerificationRequired,
+    #[error("No organisation membership.")]
+    #[status(403)]
     NoMembership,
+    #[error("Account belongs to multiple organisations; contact support.")]
+    #[status(403)]
     AmbiguousMembership,
+    #[error("Your role does not allow this action.")]
+    #[status(403)]
     PermissionDenied,
+    #[error("This account has been deleted.")]
+    #[status(403)]
     AccountDeleted,
+    #[error("Encryption enrollment is required.")]
+    #[status(423)]
     EnrollmentRequired,
+    #[error("Unlock the encryption key before continuing.")]
+    #[status(423)]
     Locked,
 }
 
 impl Denied {
-    pub fn message(self) -> &'static str {
+    /// Where a page visit goes instead of an error: the step that fixes the state.
+    pub fn redirect_for(self, path: &str) -> Option<String> {
+        let back = urlencode(path);
         match self {
-            Self::SignIn => "Sign in required.",
-            Self::WrongAccount => "This page needs a different account type.",
-            Self::VerificationRequired => "Verify your email address before continuing.",
-            Self::NoMembership => "No organisation membership.",
-            Self::AmbiguousMembership => "Account belongs to multiple organisations; contact support.",
-            Self::PermissionDenied => "Your role does not allow this action.",
-            Self::AccountDeleted => "This account has been deleted.",
-            Self::EnrollmentRequired => "Encryption enrollment is required.",
-            Self::Locked => "Unlock the encryption key before continuing.",
-        }
-    }
-
-    fn status(self) -> u16 {
-        match self {
-            Self::SignIn => 401,
-            Self::EnrollmentRequired | Self::Locked => 423,
-            _ => 403,
+            Self::SignIn => Some(format!("/sign-in?next={back}")),
+            Self::VerificationRequired => Some("/verify-email".into()),
+            Self::NoMembership => Some("/onboarding".into()),
+            Self::AccountDeleted => Some("/account-deleted".into()),
+            Self::EnrollmentRequired => Some("/vault/enroll".into()),
+            Self::Locked => Some(format!("/vault/unlock?next={back}")),
+            Self::WrongAccount | Self::AmbiguousMembership | Self::PermissionDenied => None,
         }
     }
 }
 
-impl From<Denied> for laravel::Error {
-    fn from(denied: Denied) -> Self {
-        laravel::abort_with(denied.status(), denied.message())
-    }
+fn urlencode(path: &str) -> String {
+    url::form_urlencoded::byte_serialize(path.as_bytes()).collect()
 }
 
 #[derive(Clone, Debug, Serialize)]

@@ -2,6 +2,7 @@ pub mod api_documents;
 pub mod api_keys;
 pub mod api_v1;
 pub mod backups;
+pub mod dashboard;
 pub mod documents;
 pub mod exports;
 pub mod health;
