@@ -1,5 +1,6 @@
 import { ActionForm } from '@/components/action-form';
 import { AppShell, type Shell } from '@/components/app-shell';
+import { SubmissionClearanceCard, type SubmissionClearance } from '@/components/clearance';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Select, statusBadgeVariant } from '@/components/ui';
 import { applicationStatusLabel } from '@/lib/application-status';
 
@@ -20,6 +21,8 @@ interface Props {
     shares: { userId: string; name: string; email: string; createdAt: string }[];
     canSetStatus: boolean;
     canDelete: boolean;
+    clearance: SubmissionClearance;
+    canAttest: boolean;
 }
 
 export default function ShowSubmission({
@@ -32,6 +35,8 @@ export default function ShowSubmission({
     shares,
     canSetStatus,
     canDelete,
+    clearance,
+    canAttest,
 }: Props) {
     return (
         <AppShell title={`Submission: ${roleTitle}`} shell={shell}>
@@ -81,6 +86,12 @@ export default function ShowSubmission({
                                 </dl>
                             </CardContent>
                         </Card>
+
+                        <SubmissionClearanceCard
+                            submissionId={submission.id}
+                            clearance={clearance}
+                            canAttest={canAttest}
+                        />
 
                         <Card>
                             <CardHeader>

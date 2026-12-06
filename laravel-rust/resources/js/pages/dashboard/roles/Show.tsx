@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 
 import { ActionForm } from '@/components/action-form';
 import { AppShell, type Shell } from '@/components/app-shell';
+import { ClearanceRequirementCard, type ClearanceRequirement } from '@/components/clearance';
 import {
     Badge,
     Button,
@@ -51,9 +52,19 @@ interface Props {
     }[];
     canSend: boolean;
     canExport: boolean;
+    clearance: ClearanceRequirement;
 }
 
-export default function ShowRole({ shell, role, fields, submissions, deliveries, canSend, canExport }: Props) {
+export default function ShowRole({
+    shell,
+    role,
+    fields,
+    submissions,
+    deliveries,
+    canSend,
+    canExport,
+    clearance,
+}: Props) {
     return (
         <AppShell title={role.title} shell={shell}>
             <div className="space-y-6">
@@ -155,6 +166,8 @@ export default function ShowRole({ shell, role, fields, submissions, deliveries,
                         </Card>
                     )}
                 </div>
+
+                <ClearanceRequirementCard roleId={role.id} clearance={clearance} canEdit={canSend} />
 
                 <Card>
                     <CardHeader>

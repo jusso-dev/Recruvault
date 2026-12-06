@@ -46,7 +46,9 @@ pub fn document() -> Value {
             "/reports/recruiter": { "get": op("Recruiter pipeline report", "reports:read", "reports") },
             "/me/profile": { "get": op("Read the discovery profile", "profile:read", "job seeker"), "patch": op("Update the discovery profile", "profile:write", "job seeker") },
             "/me/applications": { "get": op("List your applications", "applications:read", "job seeker") },
-            "/me/documents": { "get": op("List career-document metadata", "documents:read", "job seeker") }
+            "/me/documents": { "get": op("List career-document metadata", "documents:read", "job seeker") },
+            "/me/clearance": { "get": op("Read the self-declared clearance record and lifecycle guidance", "profile:read", "job seeker"), "put": op("Save the self-declared clearance record", "profile:write", "job seeker") },
+            "/requests/{id}/clearance": { "get": op("Read a role's clearance requirement and sponsorability", "roles:read", "roles"), "put": op("Set a role's clearance requirement and sponsor", "roles:write", "roles") }
         }
     })
 }

@@ -1,8 +1,10 @@
+pub mod api_clearance;
 pub mod api_documents;
 pub mod api_keys;
 pub mod api_v1;
 pub mod audit_trail;
 pub mod backups;
+pub mod clearance;
 pub mod dashboard;
 pub mod documents;
 pub mod exports;

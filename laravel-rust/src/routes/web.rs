@@ -2,6 +2,7 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::{PreventRequestForgery, Throttle, ValidateSignature};
 use laravel::prelude::*;
 
+use crate::http::handlers::clearance;
 use crate::http::handlers::{
     api_keys, audit_trail, backups, dashboard, documents, exports, integrations, job_alerts, landing, links,
     magic_links, organisations, passkeys, passwords, registrations, roles, seeker, sessions, submissions, vault,
@@ -135,6 +136,11 @@ pub fn routes(route: &mut Router) {
         route.post("/vault/rotate", vault::rotate);
         route.post("/vault/rotate/cancel", vault::cancel_rotation);
         route.post("/vault/legacy-migration", vault::migrate_legacy);
+
+        route.put("/wallet/clearance", clearance::update);
+        route.delete("/wallet/clearance", clearance::destroy);
+        route.put("/dashboard/requests/{id}/clearance", clearance::update_requirement);
+        route.post("/dashboard/submissions/{id}/clearance-attestation", clearance::attest);
     });
 
     route

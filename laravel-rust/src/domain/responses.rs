@@ -280,6 +280,9 @@ pub async fn submit(
                 }
             }
 
+            if let Some(owner) = candidate_account_id {
+                crate::domain::clearance::snapshot_for_submission(owner, submission_id).await?;
+            }
             db::query!("UPDATE deliveries SET status = 'submitted', updated_at = {at} WHERE access_token_id = {token_id}").update().await?;
             NotifySubmissionReceived { submission_id }.dispatch().await?;
 

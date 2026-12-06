@@ -64,4 +64,10 @@ fn schedule(schedule: &mut Schedule) {
         .name("migrate-legacy-documents")
         .without_overlapping_for(30.minutes())
         .on_one_runner();
+
+    schedule
+        .call(async || scheduled::queue_clearance_reminders().await.map(|_| ()))
+        .daily_at("23:00")
+        .name("clearance-reminders")
+        .on_one_runner();
 }

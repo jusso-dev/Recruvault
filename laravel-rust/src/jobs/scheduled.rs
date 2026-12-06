@@ -152,3 +152,35 @@ pub async fn prune_ledger() -> laravel::Result<u64> {
         .delete()
         .await
 }
+
+/// Reminds the holder of an inactive clearance as its revalidation date nears: 12, 6, 3 and 1
+/// month(s) before, once per threshold.
+#[derive(Queueable)]
+pub struct SendClearanceReminder {
+    pub candidate_account_id: Uuid,
+    pub revalidation_on: laravel::time::civil::Date,
+    pub threshold_months: i32,
+}
+
+#[job(tries = 3, backoff = [5.minutes()], name = "clearance.revalidation-reminder")]
+impl SendClearanceReminder {
+    async fn handle(self) -> laravel::Result<()> {
+        crate::domain::clearance::send_reminder(self.candidate_account_id, self.revalidation_on, self.threshold_months)
+            .await
+            .map(|_| ())
+    }
+}
+
+pub async fn queue_clearance_reminders() -> laravel::Result<usize> {
+    let due = crate::domain::clearance::due_reminders(crate::domain::clearance::today()).await?;
+    for (candidate_account_id, revalidation_on, threshold_months) in &due {
+        SendClearanceReminder {
+            candidate_account_id: *candidate_account_id,
+            revalidation_on: *revalidation_on,
+            threshold_months: *threshold_months,
+        }
+        .dispatch()
+        .await?;
+    }
+    Ok(due.len())
+}

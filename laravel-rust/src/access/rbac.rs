@@ -127,6 +127,12 @@ pub fn can(role: OrgRole, permission: Permission) -> bool {
     permissions(role).contains(&permission)
 }
 
+/// Recording a Security Officer clearance confirmation is a compliance act, so recruiters and
+/// reviewers can't.
+pub fn can_attest_clearance(role: OrgRole) -> bool {
+    matches!(role, OrgRole::Owner | OrgRole::Admin | OrgRole::Compliance)
+}
+
 pub const ASSIGNABLE_ROLES: [OrgRole; 4] = [
     OrgRole::Admin,
     OrgRole::Recruiter,

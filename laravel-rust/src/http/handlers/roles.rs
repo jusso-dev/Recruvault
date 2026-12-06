@@ -223,6 +223,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<U
             deliveries => deliveries,
             canSend => ctx.can(Permission::RequestsCreate),
             canExport => ctx.can(Permission::ExportData),
+            clearance => crate::domain::clearance::requirement(&role),
         },
     ))
 }
