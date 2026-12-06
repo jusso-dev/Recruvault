@@ -3,7 +3,7 @@ import { createInertiaApp, router } from '@inertiajs/react';
 import type { ReactElement } from 'react';
 
 import { ToastProvider } from '@/components/toast';
-import { FlashToasts } from '@/components/flash-toasts';
+import { FlashLayout } from '@/layouts/flash-layout';
 
 void createInertiaApp({
     serverHead: true,
@@ -11,12 +11,8 @@ void createInertiaApp({
     progress: {
         color: 'oklch(0.46 0.132 24)',
     },
-    withApp: (app: ReactElement) => (
-        <ToastProvider>
-            <FlashToasts />
-            {app}
-        </ToastProvider>
-    ),
+    layout: () => FlashLayout,
+    withApp: (app: ReactElement) => <ToastProvider>{app}</ToastProvider>,
 });
 
 if (import.meta.env.DEV && typeof document !== 'undefined') {

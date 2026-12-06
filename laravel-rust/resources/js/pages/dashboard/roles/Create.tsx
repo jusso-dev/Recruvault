@@ -154,7 +154,7 @@ export default function CreateRole({ shell, templates, selected, canManageTempla
                                     <Label htmlFor="employmentType">Employment type</Label>
                                     <Select
                                         id="employmentType"
-                                        name="employmentType"
+                                        name="employment_type"
                                         defaultValue={def?.employmentType ?? ''}
                                     >
                                         <option value="">Not specified</option>
@@ -170,7 +170,7 @@ export default function CreateRole({ shell, templates, selected, canManageTempla
                                     <Label htmlFor="workArrangement">Work arrangement</Label>
                                     <Select
                                         id="workArrangement"
-                                        name="workArrangement"
+                                        name="work_arrangement"
                                         defaultValue={def?.workArrangement ?? ''}
                                     >
                                         <option value="">Not specified</option>
@@ -183,7 +183,7 @@ export default function CreateRole({ shell, templates, selected, canManageTempla
                                     <Label htmlFor="salaryPeriod">Salary or rate period</Label>
                                     <Select
                                         id="salaryPeriod"
-                                        name="salaryPeriod"
+                                        name="salary_period"
                                         defaultValue={def?.salaryPeriod ?? 'annual'}
                                     >
                                         <option value="annual">Annual salary</option>
@@ -197,7 +197,7 @@ export default function CreateRole({ shell, templates, selected, canManageTempla
                                     <Label htmlFor="salaryMin">Minimum salary or rate</Label>
                                     <Input
                                         id="salaryMin"
-                                        name="salaryMin"
+                                        name="salary_min"
                                         type="number"
                                         min="0"
                                         step="1"
@@ -209,7 +209,7 @@ export default function CreateRole({ shell, templates, selected, canManageTempla
                                     <Label htmlFor="salaryMax">Maximum salary or rate</Label>
                                     <Input
                                         id="salaryMax"
-                                        name="salaryMax"
+                                        name="salary_max"
                                         type="number"
                                         min="0"
                                         step="1"
@@ -234,7 +234,11 @@ export default function CreateRole({ shell, templates, selected, canManageTempla
                             </div>
                             <div>
                                 <Label htmlFor="jdViewMode">JD access</Label>
-                                <Select id="jdViewMode" name="jdViewMode" defaultValue={def?.jdViewMode ?? 'view_only'}>
+                                <Select
+                                    id="jdViewMode"
+                                    name="jd_view_mode"
+                                    defaultValue={def?.jdViewMode ?? 'view_only'}
+                                >
                                     <option value="view_only">View in browser only (watermarked)</option>
                                     <option value="allow_download">Allow download</option>
                                 </Select>
@@ -256,7 +260,7 @@ export default function CreateRole({ shell, templates, selected, canManageTempla
                             </div>
                             <div>
                                 <Label htmlFor="ndaViewMode">NDA access</Label>
-                                <Select id="ndaViewMode" name="ndaViewMode" defaultValue="view_only">
+                                <Select id="ndaViewMode" name="nda_view_mode" defaultValue="view_only">
                                     <option value="view_only">View in browser only (watermarked)</option>
                                     <option value="allow_download">Allow download</option>
                                 </Select>
@@ -314,13 +318,13 @@ export default function CreateRole({ shell, templates, selected, canManageTempla
                                 </Label>
                                 <Textarea
                                     id="consentPurpose"
-                                    name="consentPurpose"
+                                    name="consent_purpose"
                                     placeholder="We are collecting this information to confirm your eligibility for a security-cleared role with our client."
                                 />
                             </div>
                             <div>
                                 <Label htmlFor="expiresAt">Link expiry</Label>
-                                <Input id="expiresAt" name="expiresAt" type="date" />
+                                <Input id="expiresAt" name="expires_at" type="date" />
                                 <p className="mt-1 text-xs text-stone-500">
                                     Leave blank for the 14-day default. The link stops working after this.
                                 </p>
@@ -330,7 +334,7 @@ export default function CreateRole({ shell, templates, selected, canManageTempla
                                 List this role (discoverable to seekers you engage with, never a public board)
                             </label>
                             <label className="flex items-center gap-2 text-sm">
-                                <input type="checkbox" name="saveAsTemplate" />
+                                <input type="checkbox" name="save_as_template" />
                                 Save as a template for reuse
                             </label>
                         </CardContent>

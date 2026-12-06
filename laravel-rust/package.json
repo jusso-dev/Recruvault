@@ -11,7 +11,8 @@
         "ssr": "node bootstrap/ssr/app.js",
         "types:check": "tsc --noEmit",
         "check": "vp check",
-        "check:fix": "vp check --fix"
+        "check:fix": "vp check --fix",
+        "test:e2e": "playwright test"
     },
     "dependencies": {
         "@inertiajs/core": "^3.8.0",
@@ -34,6 +35,8 @@
         "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
     },
     "devDependencies": {
+        "@modelcontextprotocol/sdk": "^1.32.2",
+        "@playwright/test": "^1.64.0",
         "@types/node": "^22.13.5",
         "@vgpu/wgsl": "^0.6.0",
         "concurrently": "^10.0.6",

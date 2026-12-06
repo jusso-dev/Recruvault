@@ -125,11 +125,11 @@ export default function ShowRole({ shell, role, fields, submissions, deliveries,
                                 >
                                     <div>
                                         <Label htmlFor="recipientEmail">Candidate email</Label>
-                                        <Input id="recipientEmail" name="recipientEmail" type="email" required />
+                                        <Input id="recipientEmail" name="recipient_email" type="email" required />
                                     </div>
                                     <div>
                                         <Label htmlFor="recipientPhone">Mobile (optional, E.164 for SMS)</Label>
-                                        <Input id="recipientPhone" name="recipientPhone" placeholder="+61400000000" />
+                                        <Input id="recipientPhone" name="recipient_phone" placeholder="+61400000000" />
                                     </div>
                                     <Button type="submit">Send</Button>
                                 </ActionForm>
