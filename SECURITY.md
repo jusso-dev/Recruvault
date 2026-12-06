@@ -83,14 +83,22 @@ alert to the version that fixed it or to its unresolved status.
   configuration loading, migration generation, and migration execution when
   changing this override. The same version also satisfies the current Vite
   optional peer dependency; validate the test runner and build tools together.
-- `inngest-cli` uses adm-zip 0.6.1, which includes fixes for known archive
-  allocation, extraction, and decompression advisories. Check the CLI installer
-  and CLI launch when changing this override.
+- `laravel-rust` overrides vgpu's exact `@modelcontextprotocol/server` 2.0.0
+  pin to ^2.4.0 (GHSA-f897-62hf-6gxq and related MCP server advisories). vgpu
+  imports only `McpServer` and `serveStdio`. Remove once vgpu ships a patched
+  range.
 
-The adm-zip override is limited to Inngest CLI. Remove the esbuild override
-once Drizzle's legacy loader dependency is removed or updated, and remove
-the adm-zip override once its maintained upstream dependency range resolves to a
-patched version. Do not apply `npm audit fix --force` without reviewing the
+The `inngest-cli` npm package is not a dependency. Its installer needs tar 7,
+and every tar 7 release has advisories fixed only in tar 8, which changed the
+streaming `extract()` API the installer uses. The browser suite runs the
+digest-pinned `inngest/inngest` image from `docker-compose.yml` instead.
+
+`laravel-rust/Cargo.toml` turns off the AWS SDK `rustls` feature, which pulled
+the legacy hyper 0.14 / rustls 0.21 client and rustls-webpki 0.101
+(GHSA-82j2-j2ch-gfr8). The SDK's `default-https-client` stays on.
+
+Remove the esbuild override once Drizzle's legacy loader dependency is removed
+or updated. Do not apply `npm audit fix --force` without reviewing the
 proposed changes; it can suggest incompatible downgrades of Next.js lint
 configuration and database tooling.
 

@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     "test-results/**",
     ".playwright/**",
     "next-env.d.ts",
+    // Separate Laravel for Rust app with its own toolchain and lint config.
+    "laravel-rust/**",
   ]),
 ]);
 

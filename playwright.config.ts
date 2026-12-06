@@ -19,6 +19,10 @@ const inngestExtraPorts = process.env.E2E_INNGEST_PORT
       `--connect-executor-grpc-port ${Number(inngestPort) + 3}`,
     ].join(" ")
   : "";
+// Keep in step with the inngest service in docker-compose.yml.
+const inngestImage =
+  "inngest/inngest:v1.46.0@sha256:9c4a2413bdbfa31a94ff54c32ae2dcc6613dbee84bc76db6cf6644d19e357e3e";
+const inngestContainer = `recruvault-e2e-inngest-${inngestPort}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -68,12 +72,23 @@ export default defineConfig({
       stderr: "pipe",
     },
     {
+      // The digest-pinned dev-server image from docker-compose.yml, not the
+      // inngest-cli npm package: its installer needs tar 7, which has
+      // unpatched advisories. Host networking lets it reach the app on
+      // localhost. The fixed name clears a container left by a killed run.
       name: "Inngest",
-      command:
-        `npx inngest dev --no-discovery --sdk-url ${baseURL}/api/inngest --port ${inngestPort} ${inngestExtraPorts}`.trim(),
+      command: [
+        `docker rm -f ${inngestContainer} >/dev/null 2>&1;`,
+        `docker run --rm --name ${inngestContainer} --network host ${inngestImage}`,
+        `inngest dev --no-discovery --sdk-url ${baseURL}/api/inngest --port ${inngestPort} ${inngestExtraPorts}`,
+      ]
+        .join(" ")
+        .trim(),
       url: `http://127.0.0.1:${inngestPort}`,
       timeout: 120_000,
       reuseExistingServer: false,
+      // SIGTERM reaches `docker run`, which stops and removes the container.
+      gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
       stdout: "ignore",
       stderr: "pipe",
     },

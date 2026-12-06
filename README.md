@@ -143,7 +143,8 @@ npm install
 npm run db:migrate
 npm run db:seed        # AGSVA clearance levels + reference vocabularies
 npm run dev            # app on :3000
-npx inngest-cli@latest dev -u http://localhost:3000/api/inngest   # background jobs
+docker run --rm -p 127.0.0.1:8288:8288 inngest/inngest:v1.46.0 \
+  inngest dev -u http://host.docker.internal:3000/api/inngest   # background jobs
 ```
 
 Open `http://localhost:3000`. A fresh installation redirects to `/setup`, where the first recruiter creates the owner account and organisation. Once an organisation exists, `/setup` redirects to sign-in.
