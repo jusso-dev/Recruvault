@@ -11,7 +11,8 @@ x-app-env: &app-env
     APP_DEBUG: 'false'
     APP_NAME: Recruvault
     APP_KEY: ${E2E_APP_KEY:?generate with key:generate --show}
-    APP_URL: http://app:8000
+    # Not "app": .app is an HSTS-preloaded TLD, so Chromium would force HTTPS.
+    APP_URL: http://recruvault-web:8000
     DATABASE_URL: postgres://recruvault:recruvault@db:5432/recruvault_e2e
     SESSION_DRIVER: database
     SESSION_ENCRYPT: 'true'
@@ -73,7 +74,7 @@ services:
                 condition: service_healthy
         networks: [e2e, floci]
 
-    app:
+    recruvault-web:
         image: recruvault-rust:homelab
         environment: *app-env
         # The test mailbox is shared with the Playwright container.
@@ -113,7 +114,7 @@ services:
                 'npm ci --no-audit --no-fund >/dev/null && (cd ../mcp && npm ci --no-audit --no-fund >/dev/null) && npx playwright test --config e2e/homelab/playwright.config.ts',
             ]
         environment:
-            E2E_BASE_URL: http://app:8000
+            E2E_BASE_URL: http://recruvault-web:8000
             E2E_DATABASE_URL: postgres://recruvault:recruvault@db:5432/recruvault_e2e
             E2E_S3_ENDPOINT: http://floci:4566
             E2E_S3_BUCKET: recruvault-rust-e2e
@@ -125,7 +126,7 @@ services:
             - node-modules:/src/laravel-rust/node_modules
             - mcp-node-modules:/src/mcp/node_modules
         depends_on:
-            app:
+            recruvault-web:
                 condition: service_healthy
         networks: [e2e, floci]
 
