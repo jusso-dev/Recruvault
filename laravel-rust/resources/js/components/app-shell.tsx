@@ -9,6 +9,7 @@ import {
     LayoutDashboard,
     BellRing,
     Settings2,
+    ScrollText,
     type LucideIcon,
     WalletCards,
 } from 'lucide-react';
@@ -25,7 +26,8 @@ export type AppNavIcon =
     | 'wallet'
     | 'roles'
     | 'integrations'
-    | 'alerts';
+    | 'alerts'
+    | 'register';
 
 export interface AppNavItem {
     href: string;
@@ -44,6 +46,7 @@ const ICONS: Record<AppNavIcon, LucideIcon> = {
     roles: BriefcaseBusiness,
     integrations: Braces,
     alerts: BellRing,
+    register: ScrollText,
 };
 
 function initials(name: string) {

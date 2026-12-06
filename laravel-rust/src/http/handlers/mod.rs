@@ -2,6 +2,8 @@ pub mod api_documents;
 pub mod api_keys;
 pub mod api_v1;
 pub mod audit_trail;
+pub mod automation_disclosures;
+pub mod automation_register;
 pub mod backups;
 pub mod dashboard;
 pub mod documents;

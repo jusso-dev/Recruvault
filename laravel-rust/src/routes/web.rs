@@ -8,6 +8,7 @@ use crate::http::handlers::{
     verification, wallet,
 };
 use crate::http::handlers::{representation_consents, role_representation};
+use crate::http::handlers::{automation_disclosures, automation_register};
 
 pub fn routes(route: &mut Router) {
     route.get("/", landing::show);
@@ -139,6 +140,20 @@ pub fn routes(route: &mut Router) {
 
         route.patch("/dashboard/requests/{id}/representation", role_representation::update);
         route.delete("/representation-consents/{id}", representation_consents::destroy);
+        route.get("/dashboard/settings/automation", automation_register::index);
+        route.post("/dashboard/settings/automation/entries", automation_register::store);
+        route.patch(
+            "/dashboard/settings/automation/entries/{id}",
+            automation_register::update,
+        );
+        route.delete(
+            "/dashboard/settings/automation/entries/{id}",
+            automation_register::destroy,
+        );
+        route.post(
+            "/dashboard/settings/automation/disclosures",
+            automation_disclosures::store,
+        );
     });
 
     route

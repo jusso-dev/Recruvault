@@ -25,6 +25,12 @@ pub fn org(ctx: &OrgContext) -> Value {
     if ctx.can(Permission::UsersManage) {
         nav.push(item("/dashboard/settings", "Settings", "settings", false));
     }
+    nav.push(item(
+        "/dashboard/settings/automation",
+        "Decision register",
+        "register",
+        false,
+    ));
     json!({
         "brandHref": "/dashboard",
         "workspaceName": ctx.org_name,
