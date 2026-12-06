@@ -208,6 +208,12 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<U
     })
     .collect::<laravel::Result<Vec<_>>>()?;
 
+    let pool = if ctx.can(Permission::RequestsCreate) {
+        Some(crate::domain::talent_pool::for_role(&ctx, id).await?)
+    } else {
+        None
+    };
+
     Ok(inertia::render(
         "dashboard/roles/Show",
         props! {
@@ -223,6 +229,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<U
             deliveries => deliveries,
             canSend => ctx.can(Permission::RequestsCreate),
             canExport => ctx.can(Permission::ExportData),
+            talentPool => pool,
         },
     ))
 }

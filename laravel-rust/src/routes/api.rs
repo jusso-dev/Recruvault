@@ -43,6 +43,8 @@ pub fn routes(route: &mut Router) {
             route.patch("/submissions/{id}", api_v1::update_submission);
             route.post("/match", api_v1::match_candidates);
             route.get("/reports/recruiter", api_v1::recruiter_report);
+            route.get("/requests/{id}/pool-suggestions", api_v1::pool_suggestions);
+            route.get("/me/talent-pool", api_v1::my_talent_pool);
         });
 
     route.fallback(async || (StatusCode::NOT_FOUND, Json(json!({ "error": "Not found." }))));

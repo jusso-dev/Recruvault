@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { ArrowUpRight, CheckCircle2, ChevronRight, CircleAlert, FileClock, LockKeyhole } from 'lucide-react';
 
 import { AppShell, type Shell } from '@/components/app-shell';
+import { SeekerTalentPoolCard, type SeekerTalentPool } from '@/components/talent-pool';
 import { DistributionChart, MetricLedger, TrendChart, type DistributionItem } from '@/components/dashboard-visuals';
 import { Badge, ButtonLink, Card, CardContent, statusBadgeVariant } from '@/components/ui';
 import { applicationStatusLabel } from '@/lib/application-status';
@@ -26,9 +27,10 @@ interface Props {
     activity: { start: string; value: number }[];
     distribution: DistributionItem[];
     recent: { id: string; status: string; requestTitle: string; orgName: string; expiresAt: string | null }[];
+    talentPool: SeekerTalentPool;
 }
 
-export default function Overview({ shell, firstName, metrics, activity, distribution, recent }: Props) {
+export default function Overview({ shell, firstName, metrics, activity, distribution, recent, talentPool }: Props) {
     const points = activity.map((month) => ({
         label: new Date(month.start).toLocaleDateString('en-AU', { month: 'short' }),
         value: month.value,
@@ -256,6 +258,10 @@ export default function Overview({ shell, firstName, metrics, activity, distribu
                         </CardContent>
                     </Card>
                 </section>
+
+                {(talentPool.optIns.length > 0 || talentPool.eligible.length > 0) && (
+                    <SeekerTalentPoolCard pool={talentPool} />
+                )}
             </div>
         </AppShell>
     );

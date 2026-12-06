@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 
 import { ActionForm } from '@/components/action-form';
 import { AppShell, type Shell } from '@/components/app-shell';
+import { PoolNudge, RoleTalentPoolPanel, type RoleTalentPool } from '@/components/talent-pool';
 import {
     Badge,
     Button,
@@ -51,9 +52,19 @@ interface Props {
     }[];
     canSend: boolean;
     canExport: boolean;
+    talentPool: RoleTalentPool | null;
 }
 
-export default function ShowRole({ shell, role, fields, submissions, deliveries, canSend, canExport }: Props) {
+export default function ShowRole({
+    shell,
+    role,
+    fields,
+    submissions,
+    deliveries,
+    canSend,
+    canExport,
+    talentPool,
+}: Props) {
     return (
         <AppShell title={role.title} shell={shell}>
             <div className="space-y-6">
@@ -93,6 +104,8 @@ export default function ShowRole({ shell, role, fields, submissions, deliveries,
                         )}
                     </div>
                 </div>
+
+                {talentPool?.nudge && <PoolNudge count={talentPool.suggestions.length} />}
 
                 <div className="grid gap-6 lg:grid-cols-2">
                     <Card>
@@ -155,6 +168,8 @@ export default function ShowRole({ shell, role, fields, submissions, deliveries,
                         </Card>
                     )}
                 </div>
+
+                {talentPool && <RoleTalentPoolPanel roleId={role.id} pool={talentPool} />}
 
                 <Card>
                     <CardHeader>

@@ -3,6 +3,7 @@ import { BellRing, ShieldCheck } from 'lucide-react';
 
 import { ActionForm } from '@/components/action-form';
 import { AppShell, type Shell } from '@/components/app-shell';
+import { SeekerTalentPoolCard, type SeekerTalentPool } from '@/components/talent-pool';
 import {
     Badge,
     Button,
@@ -53,6 +54,7 @@ interface Props {
     };
     locations: string[];
     filters: { q: string; location: string; employment: string; view: string; minSalary: string; sort: string };
+    talentPool: SeekerTalentPool;
 }
 
 function RoleRow({ role: request }: { role: Role }) {
@@ -108,7 +110,7 @@ function RoleRow({ role: request }: { role: Role }) {
     );
 }
 
-export default function Roles({ shell, roles, drafts, alerts, locations, filters }: Props) {
+export default function Roles({ shell, roles, drafts, alerts, locations, filters, talentPool }: Props) {
     const applications = roles.filter((r) => r.response);
     const favourites = roles.filter((r) => r.saved && !r.response);
     const others = roles.filter((r) => !r.saved && !r.response);
@@ -428,6 +430,8 @@ export default function Roles({ shell, roles, drafts, alerts, locations, filters
                         )}
                     </CardContent>
                 </Card>
+
+                <SeekerTalentPoolCard pool={talentPool} />
             </div>
         </AppShell>
     );

@@ -493,6 +493,22 @@ pub fn build(data: &Data, now: Timestamp) -> Value {
     })
 }
 
+/// Talent pool rediscovery figures, reported beside matched-role alerts.
+pub fn add_talent_pool(report: &mut Value, pool: &crate::domain::talent_pool::Metrics) {
+    report["summary"]["talentPoolSize"] = json!(pool.pool_size);
+    report["summary"]["invitesFromTalentPool"] = json!(pool.invites_sent);
+    report["talentPool"] = json!({
+        "poolSize": pool.pool_size,
+        "suggestionsShown": pool.suggestions_shown,
+        "invitesSent": pool.invites_sent,
+        "invitesApplied": pool.invites_applied,
+        "observedApplicationRate": if pool.invites_sent == 0 { 0.0 } else { one_decimal(pool.invites_applied as f64 / pool.invites_sent as f64 * 100.0) },
+    });
+    report["definitions"]["talentPool"] = json!(
+        "Pool size counts past applicants with a current opt-in to be considered for future roles. Suggestions shown, invites sent and invites applied cover your visible roles. An invite counts as applied when its secure link produced a completed application."
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

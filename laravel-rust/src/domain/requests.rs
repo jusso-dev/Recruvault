@@ -15,7 +15,7 @@ use crate::domain::fields::{
 use crate::domain::review::{assert_submission_access, can_manage_request};
 use crate::domain::tokens::delivery_link_token;
 use crate::http::RequestMeta;
-use crate::jobs::{DeliverRequest, NotifyMatchingSeekers};
+use crate::jobs::{DeliverRequest, NotifyMatchingSeekers, RefreshPoolSuggestions};
 use crate::models::{ActorType, JobRequest, ViewMode};
 
 const DEFAULT_LINK_TTL: SignedDuration = SignedDuration::from_hours(14 * 24);
@@ -140,6 +140,7 @@ pub async fn create(ctx: &OrgContext, input: NewRequest) -> laravel::Result<Uuid
         if listed && !skills.is_empty() {
             NotifyMatchingSeekers { request_id: request.id }.dispatch().await?;
         }
+        RefreshPoolSuggestions { request_id: request.id }.dispatch().await?;
         Ok(request.id)
     })
     .await?;
@@ -329,9 +330,14 @@ pub async fn set_status(ctx: &OrgContext, request_id: Uuid, status: &str) -> lar
         request.expires_at
     };
 
-    db::query!("UPDATE requests SET status = {status}, closed_at = {closed_at}, expires_at = {expires_at} WHERE id = {request_id}")
-        .update()
-        .await?;
+    db::transaction(async |_| {
+        db::query!("UPDATE requests SET status = {status}, closed_at = {closed_at}, expires_at = {expires_at} WHERE id = {request_id}")
+            .update()
+            .await?;
+        RefreshPoolSuggestions { request_id }.dispatch().await?;
+        Ok(())
+    })
+    .await?;
 
     audit::record(
         Entry::new(

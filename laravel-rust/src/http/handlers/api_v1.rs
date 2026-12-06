@@ -469,5 +469,29 @@ pub async fn recruiter_report(request: Request) -> ApiResult {
         .await
         .api()?;
     let data = crate::domain::reports::load(&caller.ctx).await.api()?;
-    ok(crate::domain::reports::build(&data, laravel::now().into()))
+    let mut report = crate::domain::reports::build(&data, laravel::now().into());
+    let pool = crate::domain::talent_pool::metrics(&caller.ctx).await.api()?;
+    crate::domain::reports::add_talent_pool(&mut report, &pool);
+    ok(report)
+}
+
+// --- Talent pool --------------------------------------------------------------------------
+
+/// Opted-in past applicants who may fit a role. Shared preferences only: no name, address, or
+/// handle, so the only way to reach anyone is the audited invite on the role page.
+pub async fn pool_suggestions(Params(id): Params<String>, request: Request) -> ApiResult {
+    let caller = api::org_caller(&request, Some(Permission::RequestsCreate), "match:read")
+        .await
+        .api()?;
+    let id = parse_id(&id, "Request")?;
+    let pool = crate::domain::talent_pool::for_role(&caller.ctx, id).await.api()?;
+    ok(pool)
+}
+
+pub async fn my_talent_pool(request: Request) -> ApiResult {
+    let caller = api::candidate_caller(&request, "profile:read").await.api()?;
+    let opt_ins = crate::domain::talent_pool::list_for_candidate(caller.ctx.candidate_account_id)
+        .await
+        .api()?;
+    ok(json!({ "optIns": opt_ins }))
 }

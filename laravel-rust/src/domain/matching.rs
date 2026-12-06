@@ -4,9 +4,9 @@
 use serde::Serialize;
 
 /// AGSVA clearance levels, lowest to highest. A higher level satisfies a lower requirement.
-const CLEARANCE_ORDER: [&str; 6] = ["none", "baseline", "nv1", "nv2", "pv", "tspa"];
+pub const CLEARANCE_ORDER: [&str; 6] = ["none", "baseline", "nv1", "nv2", "pv", "tspa"];
 
-fn clearance_rank(code: Option<&str>) -> usize {
+pub fn clearance_rank(code: Option<&str>) -> usize {
     let code = code.unwrap_or_default().to_lowercase();
     CLEARANCE_ORDER.iter().position(|c| *c == code).unwrap_or(0)
 }

@@ -348,8 +348,18 @@ pub async fn save_draft(
     Ok(Redirect::back())
 }
 
-pub async fn done(_auth: Auth<User>) -> Page {
-    inertia::render("links/Done", props! {})
+/// A signed-in job seeker who just applied is offered the organisation's talent pool. Nobody is
+/// opted in by applying; the offer is a separate, explicit choice.
+pub async fn done(auth: Auth<User>, Params(token): Params<String>) -> laravel::Result<Page> {
+    let mut offer = None;
+    if let Some(user) = auth.user().await?.filter(|u| !u.is_org() && !u.is_erased())
+        && let Some(at) = links::find_by_raw(&token).await?
+    {
+        let (request, _) = context(&at).await?;
+        let account = guards::require_candidate(Some(&user)).await?.candidate_account_id;
+        offer = crate::domain::talent_pool::offer_after_application(account, request.org_id).await?;
+    }
+    Ok(inertia::render("links/Done", props! { talentPoolOffer => offer }))
 }
 
 #[cfg(test)]

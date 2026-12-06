@@ -46,7 +46,9 @@ pub fn document() -> Value {
             "/reports/recruiter": { "get": op("Recruiter pipeline report", "reports:read", "reports") },
             "/me/profile": { "get": op("Read the discovery profile", "profile:read", "job seeker"), "patch": op("Update the discovery profile", "profile:write", "job seeker") },
             "/me/applications": { "get": op("List your applications", "applications:read", "job seeker") },
-            "/me/documents": { "get": op("List career-document metadata", "documents:read", "job seeker") }
+            "/me/documents": { "get": op("List career-document metadata", "documents:read", "job seeker") },
+            "/requests/{id}/pool-suggestions": { "get": op("Opted-in talent pool candidates who may fit a role: shared preferences only, no identity", "match:read", "matching") },
+            "/me/talent-pool": { "get": op("List organisations you allow to contact you about future roles", "profile:read", "job seeker") }
         }
     })
 }
