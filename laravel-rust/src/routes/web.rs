@@ -2,7 +2,9 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::{PreventRequestForgery, Throttle, ValidateSignature};
 use laravel::prelude::*;
 
-use crate::http::handlers::{landing, magic_links, passkeys, passwords, registrations, sessions, vault, verification};
+use crate::http::handlers::{
+    landing, links, magic_links, passkeys, passwords, registrations, sessions, vault, verification,
+};
 
 pub fn routes(route: &mut Router) {
     route.get("/", landing::show);
@@ -20,6 +22,16 @@ pub fn routes(route: &mut Router) {
         route.post("/passkeys/challenge", passkeys::challenge);
         route.post("/passkeys/authenticate", passkeys::authenticate);
     });
+
+    route.get("/r/{token}", links::show);
+    route.post("/r/{token}/code", links::send_code);
+    route.post("/r/{token}/verify", links::verify);
+    route.get("/r/{token}/respond", links::respond);
+    route
+        .post("/r/{token}/respond", links::submit)
+        .middleware(laravel::http::middleware::LimitUploads::megabytes(64));
+    route.post("/r/{token}/draft", links::save_draft);
+    route.get("/r/{token}/done", links::done);
 
     route
         .get("/magic-link", magic_links::show)

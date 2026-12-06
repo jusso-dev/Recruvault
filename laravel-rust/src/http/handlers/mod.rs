@@ -1,4 +1,5 @@
 pub mod landing;
+pub mod links;
 pub mod magic_links;
 pub mod passkeys;
 pub mod passwords;
