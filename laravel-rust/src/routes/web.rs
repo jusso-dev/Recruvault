@@ -4,8 +4,8 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     api_keys, audit_trail, backups, dashboard, documents, exports, integrations, job_alerts, landing, links,
-    magic_links, organisations, passkeys, passwords, registrations, roles, sessions, submissions, vault, verification,
-    wallet,
+    magic_links, organisations, passkeys, passwords, registrations, roles, seeker, sessions, submissions, vault,
+    verification, wallet,
 };
 
 pub fn routes(route: &mut Router) {
@@ -86,6 +86,11 @@ pub fn routes(route: &mut Router) {
         route.get("/dashboard/job-alerts", job_alerts::index);
         route.get("/dashboard/integrations", integrations::org);
         route.get("/integrations", integrations::seeker);
+        route.get("/overview", seeker::overview);
+        route.get("/documents", seeker::documents);
+        route.get("/wallet", seeker::wallet);
+        route.get("/roles", seeker::roles);
+        route.put("/job-alerts", seeker::update_alerts);
         route.put("/dashboard/job-alerts", job_alerts::update);
         route.post("/dashboard/settings/invitations", organisations::invite);
         route.delete("/dashboard/settings/invitations/{id}", organisations::revoke_invitation);

@@ -17,6 +17,7 @@ pub mod passkeys;
 pub mod passwords;
 pub mod registrations;
 pub mod roles;
+pub mod seeker;
 pub mod sessions;
 pub mod submissions;
 pub mod vault;

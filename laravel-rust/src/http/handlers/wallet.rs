@@ -5,7 +5,6 @@ use laravel::str::Uuid;
 
 use crate::access::guards;
 use crate::domain::{retention, wallet};
-use crate::jobs::MatchSubscription;
 use crate::mail;
 use crate::models::User;
 
@@ -54,7 +53,7 @@ pub async fn store_document(
     let (ctx, vault) = guards::require_unlocked_candidate(Some(&user)).await?;
     let bytes = form.file.bytes().await.map_err(laravel::Error::from)?;
     wallet::upload_document(&ctx, &vault, &form.kind, form.file.client_name(), bytes).await?;
-    laravel::inertia::flash("toast", "Document uploaded.")?;
+    laravel::inertia::flash("toast", "Uploaded. It will be available after security scanning.")?;
     Ok(Redirect::back())
 }
 
@@ -157,10 +156,4 @@ pub async fn erase(auth: Auth<User>, Valid(form): Valid<Erase>) -> laravel::Resu
 
 pub async fn deleted() -> laravel::inertia::Page {
     laravel::inertia::render("seeker/AccountDeleted", laravel::inertia::props! {})
-}
-
-/// Re-evaluates listed roles after the seeker changes alert preferences.
-pub async fn rematch(candidate_account_id: Uuid) -> laravel::Result<()> {
-    MatchSubscription { candidate_account_id }.dispatch().await?;
-    Ok(())
 }

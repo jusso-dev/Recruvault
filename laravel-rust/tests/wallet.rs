@@ -94,3 +94,62 @@ async fn erasure_shreds_everything_and_leaves_a_tombstone(app: Application) -> l
 
     Ok(())
 }
+
+async fn unlocked_seeker(app: &Application) -> laravel::Result<(User, laravel::testing::TestResponse)> {
+    let user = create!(User::factory() { email: "pages@example.com" }).await?;
+    let key = app::crypto::vault::generate_customer_key();
+    let enrolled = app
+        .post("/vault/enroll")
+        .acting_as(&user)
+        .json(serde_json::json!({ "keyBackupAck": "yes", "keyMode": "import", "encryptionKey": key, "encryptionKeyConfirm": key }))
+        .await;
+    enrolled.assert_redirect();
+    Ok((user, enrolled))
+}
+
+#[laravel::test]
+async fn a_job_seeker_reaches_every_workspace_page(app: Application) -> laravel::Result<()> {
+    let (user, unlocked) = unlocked_seeker(&app).await?;
+    for (path, component) in [
+        ("/overview", "seeker/Overview"),
+        ("/roles", "seeker/Roles"),
+        ("/documents", "seeker/Documents"),
+        ("/wallet", "seeker/Wallet"),
+        ("/integrations", "Integrations"),
+    ] {
+        app.get(path)
+            .acting_as(&user)
+            .with_cookies_from(&unlocked)
+            .await
+            .assert_inertia()
+            .component(component)
+            .equals("shell.workspaceName", "Personal workspace");
+    }
+
+    app.post("/wallet/items")
+        .acting_as(&user)
+        .with_cookies_from(&unlocked)
+        .form(&[("kind", "clearance_level"), ("value", "nv1")])
+        .await
+        .assert_redirect();
+    app.get("/wallet")
+        .acting_as(&user)
+        .with_cookies_from(&unlocked)
+        .await
+        .assert_inertia()
+        .equals("items.0.value", "nv1");
+
+    let queue = laravel::queue::fake();
+    app.put("/job-alerts")
+        .acting_as(&user)
+        .with_cookies_from(&unlocked)
+        .form(&[
+            ("enabled", "on"),
+            ("skills", "rust, azure"),
+            ("employment_types[]", "contract"),
+        ])
+        .await
+        .assert_redirect();
+    queue.assert_pushed::<app::jobs::MatchSubscription>();
+    Ok(())
+}
