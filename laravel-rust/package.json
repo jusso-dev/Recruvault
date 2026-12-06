@@ -35,13 +35,17 @@
         "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
     },
     "devDependencies": {
+        "@aws-sdk/client-s3": "^3.1185.0",
         "@modelcontextprotocol/sdk": "^1.32.2",
         "@playwright/test": "^1.64.0",
         "@types/node": "^22.13.5",
+        "@types/pg": "^8.23.1",
         "@vgpu/wgsl": "^0.6.0",
         "concurrently": "^10.0.6",
         "laravel-vite-plugin": "^3.2.0",
         "nodemon": "3.1.11",
+        "pdf-lib": "^1.17.1",
+        "pg": "^8.23.1",
         "vite-plus": "1.8.0"
     },
     "overrides": {

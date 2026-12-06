@@ -69,3 +69,19 @@ mod tests {
         assert_eq!(client_ip(None, 1), None);
     }
 }
+
+/// CSRF for `/api/v1`. A call with a bearer key carries no ambient credential, so it isn't
+/// forgeable; a call riding the browser session must pass the same check as a web form.
+#[middleware]
+pub async fn api_csrf(request: Request, next: Next) -> Response {
+    if request.header("authorization").is_some() {
+        return next.run(request).await;
+    }
+    match laravel::http::middleware::PreventRequestForgery::new()
+        .handle(request, next)
+        .await
+    {
+        Ok(response) => response,
+        Err(error) => crate::api::error_response(error),
+    }
+}

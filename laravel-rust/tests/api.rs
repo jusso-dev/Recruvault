@@ -211,3 +211,19 @@ async fn the_recruiter_report_needs_its_scope(app: Application) -> laravel::Resu
         .assert_status(403);
     Ok(())
 }
+
+#[laravel::test]
+async fn browser_sessions_reach_v1_only_with_an_unlocked_vault(app: Application) -> laravel::Result<()> {
+    let acme = tenant("sessions", OrgRole::Owner, &["roles:read"]).await?;
+    app.get("/api/v1/requests")
+        .await
+        .assert_status(401)
+        .assert_json_path("error", "Sign in required.");
+    // Signed in but locked: the session holds no customer key.
+    app.get("/api/v1/requests")
+        .acting_as(&acme.owner)
+        .await
+        .assert_status(403);
+    app.get("/api/v1/me/profile").await.assert_status(401);
+    Ok(())
+}

@@ -1,5 +1,7 @@
+use laravel::cookie::EncryptCookies;
 use laravel::http::middleware::LimitUploads;
 use laravel::prelude::*;
+use laravel::session::StartSession;
 use serde_json::json;
 
 use crate::http::handlers::{api_documents, api_v1, health, webhooks};
@@ -8,31 +10,38 @@ pub fn routes(route: &mut Router) {
     route.get("/health", health::show);
     route.post("/webhooks/resend", webhooks::resend);
 
-    route.prefix("/v1").group(|route| {
-        route.get("/openapi.json", async || Json(crate::api::openapi::document()));
-        route.get("/docs", async || crate::api::openapi::reference_page());
-        route.get("/me/key", api_v1::my_key);
-        route.get("/me/profile", api_v1::show_profile);
-        route.patch("/me/profile", api_v1::update_profile);
-        route.get("/me/applications", api_v1::my_applications);
-        route.get("/me/documents", api_v1::my_documents);
+    // A browser on the dashboard may call v1 with its session instead of a key, as the TypeScript
+    // API allowed, so this group starts the session; session calls get CSRF protection.
+    route
+        .prefix("/v1")
+        .middleware(EncryptCookies::default())
+        .middleware(StartSession)
+        .middleware(crate::http::api_csrf)
+        .group(|route| {
+            route.get("/openapi.json", async || Json(crate::api::openapi::document()));
+            route.get("/docs", async || crate::api::openapi::reference_page());
+            route.get("/me/key", api_v1::my_key);
+            route.get("/me/profile", api_v1::show_profile);
+            route.patch("/me/profile", api_v1::update_profile);
+            route.get("/me/applications", api_v1::my_applications);
+            route.get("/me/documents", api_v1::my_documents);
 
-        route.get("/requests", api_v1::list_roles);
-        route.post("/requests", api_v1::create_role);
-        route.get("/requests/{id}", api_v1::show_role);
-        route.patch("/requests/{id}", api_v1::update_role);
-        route.post("/requests/{id}/send", api_v1::send_role);
-        route
-            .post("/requests/{id}/jd", api_documents::upload_jd)
-            .middleware(LimitUploads::megabytes(16));
-        route
-            .post("/requests/{id}/nda", api_documents::upload_nda)
-            .middleware(LimitUploads::megabytes(16));
-        route.get("/requests/{id}/submissions", api_v1::role_submissions);
-        route.patch("/submissions/{id}", api_v1::update_submission);
-        route.post("/match", api_v1::match_candidates);
-        route.get("/reports/recruiter", api_v1::recruiter_report);
-    });
+            route.get("/requests", api_v1::list_roles);
+            route.post("/requests", api_v1::create_role);
+            route.get("/requests/{id}", api_v1::show_role);
+            route.patch("/requests/{id}", api_v1::update_role);
+            route.post("/requests/{id}/send", api_v1::send_role);
+            route
+                .post("/requests/{id}/jd", api_documents::upload_jd)
+                .middleware(LimitUploads::megabytes(16));
+            route
+                .post("/requests/{id}/nda", api_documents::upload_nda)
+                .middleware(LimitUploads::megabytes(16));
+            route.get("/requests/{id}/submissions", api_v1::role_submissions);
+            route.patch("/submissions/{id}", api_v1::update_submission);
+            route.post("/match", api_v1::match_candidates);
+            route.get("/reports/recruiter", api_v1::recruiter_report);
+        });
 
     route.fallback(async || (StatusCode::NOT_FOUND, Json(json!({ "error": "Not found." }))));
 }
