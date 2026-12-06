@@ -30,7 +30,10 @@ x-app-env: &app-env
     SCAN_DISABLED: 'true'
     MAIL_MAILER: log
     SMS_ENABLED: 'true'
-    RESEND_WEBHOOK_SECRET: whsec_ZTJlLXdlYmhvb2stc2VjcmV0LW5vdC1mb3ItcHJvZHVjdGlvbg==
+    # Test value: base64 of 'e2e-webhook-secret-not-for-production', the key security-matrix.spec.ts
+    # signs with. Left without the optional whsec_ prefix (the verifier strips it when present) so
+    # secret scanners don't read it as a live signing secret.
+    RESEND_WEBHOOK_SECRET: ZTJlLXdlYmhvb2stc2VjcmV0LW5vdC1mb3ItcHJvZHVjdGlvbg==
     AWS_REGION: us-east-1
     AWS_ENDPOINT_URL: http://floci:4566
     AWS_ACCESS_KEY_ID: test
