@@ -123,12 +123,7 @@ services:
     playwright:
         image: mcr.microsoft.com/playwright:v1.64.0-noble
         working_dir: /src/laravel-rust
-        command:
-            [
-                'bash',
-                '-ec',
-                'until [ -f /caddy/caddy/pki/authorities/local/root.crt ]; do sleep 1; done; export NODE_EXTRA_CA_CERTS=/caddy/caddy/pki/authorities/local/root.crt; apt-get update -qq >/dev/null && apt-get install -y -qq libnss3-tools >/dev/null; mkdir -p $HOME/.pki/nssdb && certutil -d sql:$HOME/.pki/nssdb -N --empty-password 2>/dev/null || true; certutil -d sql:$HOME/.pki/nssdb -A -t C,, -n recruvault-e2e -i $NODE_EXTRA_CA_CERTS; npm ci --no-audit --no-fund >/dev/null && (cd ../mcp && npm ci --no-audit --no-fund >/dev/null) && npx playwright test --config e2e/homelab/playwright.config.ts',
-            ]
+        command: ['bash', 'e2e/homelab/run.sh']
         environment:
             E2E_BASE_URL: https://recruvault.e2e
             E2E_DATABASE_URL: postgres://recruvault:recruvault@db:5432/recruvault_e2e
