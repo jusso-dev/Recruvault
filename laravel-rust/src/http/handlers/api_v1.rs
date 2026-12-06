@@ -461,3 +461,13 @@ pub async fn my_key(request: Request) -> ApiResult {
         "scopes": key.scopes, "expiresAt": row.try_get::<Option<laravel::time::Timestamp>>("expires_at").api()?,
     }}))
 }
+
+// --- Reports ------------------------------------------------------------------------------
+
+pub async fn recruiter_report(request: Request) -> ApiResult {
+    let caller = api::org_caller(&request, Some(Permission::RequestsCreate), "reports:read")
+        .await
+        .api()?;
+    let data = crate::domain::reports::load(&caller.ctx).await.api()?;
+    ok(crate::domain::reports::build(&data, laravel::now().into()))
+}

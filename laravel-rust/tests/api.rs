@@ -186,3 +186,28 @@ async fn health_reports_readiness(app: Application) {
     assert_eq!(response.json()["database"], "ok");
     assert_eq!(response.json()["check"], "readiness");
 }
+
+#[laravel::test]
+async fn the_recruiter_report_needs_its_scope(app: Application) -> laravel::Result<()> {
+    let reader = tenant("reports", OrgRole::Owner, &["reports:read", "roles:write"]).await?;
+    let other = tenant("noreports", OrgRole::Owner, &["roles:read"]).await?;
+
+    app.post("/api/v1/requests")
+        .token(&reader.key)
+        .json(json!({ "title": "Analyst", "skills": [] }))
+        .await
+        .assert_status(201);
+
+    let report = app.get("/api/v1/reports/recruiter").token(&reader.key).await;
+    report.assert_ok();
+    let body = report.json();
+    assert_eq!(body["organisation"]["name"], "reports");
+    assert_eq!(body["rolePipeline"].as_array().map(Vec::len), Some(1));
+    assert_eq!(body["summary"]["totalApplications"], 0);
+
+    app.get("/api/v1/reports/recruiter")
+        .token(&other.key)
+        .await
+        .assert_status(403);
+    Ok(())
+}
