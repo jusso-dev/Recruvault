@@ -1,6 +1,8 @@
 mod app;
+pub mod auth;
 pub mod config;
 mod console;
+pub mod crypto;
 pub mod events;
 pub mod http;
 pub mod listeners;
