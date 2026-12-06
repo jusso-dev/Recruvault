@@ -30,7 +30,7 @@ pub async fn store(
         return Ok(intended(&session, &user));
     }
 
-    verification.send_link(&user).await?;
+    crate::mail::send_verification(&verification, &user).await?;
     inertia::flash("toast", format!("Open the new link we sent to {}.", user.email))?;
 
     Ok(Redirect::back())

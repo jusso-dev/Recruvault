@@ -43,7 +43,7 @@ pub async fn store(passwords: Passwords<User>, Valid(form): Valid<ForgotPassword
     let key = format!("password-reset:{}", crate::http::RequestMeta::current().ip_or_marker());
     rate_limit::attempt(&key, Limit::per_minute(3)).await??;
 
-    passwords.send_reset_link(&form.email).await?;
+    crate::mail::send_password_reset(&passwords, &form.email).await?;
 
     Ok(Redirect::back().with("status", SENT))
 }

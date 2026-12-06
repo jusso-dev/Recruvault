@@ -103,7 +103,14 @@ async fn sign_up_creates_a_seeker_and_sends_verification(app: Application) -> la
     assert_eq!(user.account_type, "seeker");
     assert!(!user.email_verified);
     assert!(user.password.is_some_and(|hash| hash.as_str().starts_with("$2")));
-    mail.assert_queued::<laravel::auth::VerificationEmail>();
+    mail.assert_sent_where::<app::mail::Email>(|sent| {
+        sent.mailable().subject == "Verify your email: Recruvault"
+            && sent
+                .mailable()
+                .cta_url
+                .as_deref()
+                .is_some_and(|url| url.contains("/verify-email/"))
+    });
 
     Ok(())
 }
@@ -197,5 +204,32 @@ async fn vault_enrolment_unlock_and_lock(app: Application) -> laravel::Result<()
     assert!(actions.contains(&"vault.unlock_failed".to_string()));
     assert!(actions.contains(&"vault.unlocked".to_string()));
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn password_reset_links_use_the_house_email(app: Application) -> laravel::Result<()> {
+    let mail = laravel::mail::fake();
+    create!(User::factory() { email: "reset@example.com" }).await?;
+
+    app.post("/forgot-password")
+        .form([("email", "reset@example.com")])
+        .await
+        .assert_redirect();
+    app.post("/forgot-password")
+        .form([("email", "nobody@example.com")])
+        .await
+        .assert_redirect();
+
+    mail.assert_sent_where::<app::mail::Email>(|sent| {
+        sent.has_to("reset@example.com")
+            && sent.mailable().subject == "Reset your Recruvault password"
+            && sent
+                .mailable()
+                .cta_url
+                .as_deref()
+                .is_some_and(|url| url.contains("/reset-password/") && url.contains("email=reset%40example.com"))
+    });
+    mail.assert_sent_times::<app::mail::Email>(1);
     Ok(())
 }

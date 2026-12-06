@@ -82,7 +82,7 @@ pub async fn store(
 
     auth.login(&user).await?;
     crate::http::handlers::vault::mark_signed_in(&session);
-    verification.send_link(&user).await?;
+    crate::mail::send_verification(&verification, &user).await?;
 
     let next = safe_next_path(form.next.as_deref()).unwrap_or_else(|| {
         if wants_org {

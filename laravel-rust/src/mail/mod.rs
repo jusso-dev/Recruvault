@@ -246,6 +246,55 @@ pub fn auth_email(to: &str, subject: &str, heading: &str, body: &str, cta_label:
     }
 }
 
+/// Sends the verification link in Recruvault's own wording, through the same path as every other
+/// email, so suppressions and the test mailbox apply. Already-verified users get nothing.
+pub async fn send_verification(
+    verification: &laravel::auth::EmailVerification<crate::models::User>,
+    user: &crate::models::User,
+) -> laravel::Result<()> {
+    use laravel::auth::MustVerifyEmail;
+    if user.has_verified_email() {
+        return Ok(());
+    }
+    let url = verification.url(user)?;
+    send(auth_email(
+        &user.email,
+        "Verify your email: Recruvault",
+        "Verify your email",
+        "Confirm your email address to activate your Recruvault account.",
+        "Verify email",
+        &url,
+    ))
+    .await
+    .map(|_| ())
+}
+
+/// Sends a password reset link when the address has an account; silent otherwise, so the
+/// response never says whether an account exists.
+pub async fn send_password_reset(
+    passwords: &laravel::auth::Passwords<crate::models::User>,
+    email: &str,
+) -> laravel::Result<()> {
+    passwords
+        .send_reset_link_with(email, async |user, token| {
+            let url = crate::domain::tokens::app_url(&format!(
+                "/reset-password/{token}?email={}",
+                url::form_urlencoded::byte_serialize(email.as_bytes()).collect::<String>()
+            ));
+            send(auth_email(
+                &user.email,
+                "Reset your Recruvault password",
+                "Reset your password",
+                "Use this secure link to choose a new password. It expires in one hour. If you did not request this, you can ignore this email.",
+                "Reset password",
+                &url,
+            ))
+            .await
+            .map(|_| ())
+        })
+        .await
+}
+
 pub fn org_invitation(
     to: &str,
     org: &OrgSender,
