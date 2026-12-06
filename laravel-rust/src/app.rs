@@ -70,6 +70,17 @@ pub fn configure() -> ApplicationBuilder {
             });
         })
         .with_middleware(|middleware, _| {
+            // The TLS-terminating proxy in front of the app, e.g. "172.16.0.0/12" or "*". Without
+            // it, URLs and cookies behind a proxy would be generated for plain HTTP.
+            let proxies: Vec<String> = std::env::var("TRUSTED_PROXIES")
+                .unwrap_or_default()
+                .split(',')
+                .map(|p| p.trim().to_owned())
+                .filter(|p| !p.is_empty())
+                .collect();
+            if !proxies.is_empty() {
+                middleware.trust_proxies(proxies);
+            }
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests))
                     .append(capture_request_meta)

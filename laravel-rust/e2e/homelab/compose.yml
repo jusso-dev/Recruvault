@@ -11,8 +11,10 @@ x-app-env: &app-env
     APP_DEBUG: 'false'
     APP_NAME: Recruvault
     APP_KEY: ${E2E_APP_KEY:?generate with key:generate --show}
-    # Not "app": .app is an HSTS-preloaded TLD, so Chromium would force HTTPS.
-    APP_URL: http://recruvault-web:8000
+    # Served over HTTPS by the caddy front, as production is behind a TLS proxy. History
+    # encryption needs a secure context.
+    APP_URL: https://recruvault.e2e
+    TRUSTED_PROXIES: '*'
     DATABASE_URL: postgres://recruvault:recruvault@db:5432/recruvault_e2e
     SESSION_DRIVER: database
     SESSION_ENCRYPT: 'true'
@@ -104,6 +106,20 @@ services:
                 condition: service_completed_successfully
         networks: [e2e, floci]
 
+    # TLS front with Caddy's internal CA; the Playwright container trusts its root.
+    tls:
+        image: caddy:2-alpine
+        command:
+            ['caddy', 'reverse-proxy', '--from', 'recruvault.e2e', '--to', 'recruvault-web:8000', '--internal-certs']
+        volumes:
+            - caddy-data:/data
+        depends_on:
+            recruvault-web:
+                condition: service_healthy
+        networks:
+            e2e:
+                aliases: [recruvault.e2e]
+
     playwright:
         image: mcr.microsoft.com/playwright:v1.64.0-noble
         working_dir: /src/laravel-rust
@@ -111,10 +127,10 @@ services:
             [
                 'bash',
                 '-ec',
-                'npm ci --no-audit --no-fund >/dev/null && (cd ../mcp && npm ci --no-audit --no-fund >/dev/null) && npx playwright test --config e2e/homelab/playwright.config.ts',
+                'until [ -f /caddy/caddy/pki/authorities/local/root.crt ]; do sleep 1; done; export NODE_EXTRA_CA_CERTS=/caddy/caddy/pki/authorities/local/root.crt; apt-get update -qq >/dev/null && apt-get install -y -qq libnss3-tools >/dev/null; mkdir -p $HOME/.pki/nssdb && certutil -d sql:$HOME/.pki/nssdb -N --empty-password 2>/dev/null || true; certutil -d sql:$HOME/.pki/nssdb -A -t C,, -n recruvault-e2e -i $NODE_EXTRA_CA_CERTS; npm ci --no-audit --no-fund >/dev/null && (cd ../mcp && npm ci --no-audit --no-fund >/dev/null) && npx playwright test --config e2e/homelab/playwright.config.ts',
             ]
         environment:
-            E2E_BASE_URL: http://recruvault-web:8000
+            E2E_BASE_URL: https://recruvault.e2e
             E2E_DATABASE_URL: postgres://recruvault:recruvault@db:5432/recruvault_e2e
             E2E_S3_ENDPOINT: http://floci:4566
             E2E_S3_BUCKET: recruvault-rust-e2e
@@ -125,12 +141,14 @@ services:
             - outbox:/.playwright
             - node-modules:/src/laravel-rust/node_modules
             - mcp-node-modules:/src/mcp/node_modules
+            - caddy-data:/caddy:ro
         depends_on:
-            recruvault-web:
-                condition: service_healthy
+            tls:
+                condition: service_started
         networks: [e2e, floci]
 
 volumes:
+    caddy-data:
     outbox:
     node-modules:
     mcp-node-modules:
