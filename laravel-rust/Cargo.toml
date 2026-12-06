@@ -12,8 +12,21 @@ name = "app"
 [dependencies]
 aes-gcm = "0.11.1"
 aws-config = { version = "1.13", features = ["behavior-version-latest"] }
-aws-sdk-s3 = { version = "1", features = ["behavior-version-latest"] }
-aws-sdk-sns = { version = "1", features = ["behavior-version-latest"] }
+# Default features minus `rustls`, which pulls the legacy hyper 0.14 / rustls 0.21
+# client (rustls-webpki 0.101, GHSA-82j2-j2ch-gfr8). `default-https-client` is the
+# current rustls stack.
+aws-sdk-s3 = { version = "1", default-features = false, features = [
+    "behavior-version-latest",
+    "default-https-client",
+    "http-1x",
+    "rt-tokio",
+    "sigv4a",
+] }
+aws-sdk-sns = { version = "1", default-features = false, features = [
+    "behavior-version-latest",
+    "default-https-client",
+    "rt-tokio",
+] }
 base64 = "0.23.1"
 getrandom = "0.3"
 hex = "0.4.3"
