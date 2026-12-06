@@ -298,6 +298,7 @@ pub async fn roles(Authenticated(user): Authenticated<User>, Query(query): Query
         .select()
         .await?;
     let responded: HashSet<Uuid> = responses.iter().filter_map(|r| r.try_get("request_id").ok()).collect();
+    let pricing = crate::domain::rfq::shared_with_candidate(account).await?;
     let invited = ids(
         db::query!("SELECT request_id FROM access_tokens WHERE recipient_email = {email}")
             .select()
@@ -381,7 +382,10 @@ pub async fn roles(Authenticated(user): Authenticated<User>, Query(query): Query
             "skills": skills, "status": r.try_get::<String>("status")?,
             "expiresAt": r.try_get::<Option<Timestamp>>("expires_at")?, "createdAt": r.try_get::<Timestamp>("created_at")?,
             "saved": is_saved,
-            "response": response.map(|s| json!({ "id": s.try_get::<Uuid>("id").ok(), "status": s.try_get::<String>("status").ok() })),
+            "response": response.map(|s| {
+                let id = s.try_get::<Uuid>("id").ok();
+                json!({ "id": id, "status": s.try_get::<String>("status").ok(), "pricing": id.and_then(|id| pricing.get(&id)) })
+            }),
             "matchScore": matched.iter().find(|m| m.try_get::<Uuid>("request_id").ok() == Some(id)).and_then(|m| m.try_get::<i32>("match_score").ok()),
         }));
     }

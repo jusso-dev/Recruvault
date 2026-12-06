@@ -4,7 +4,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     api_keys, audit_trail, backups, dashboard, documents, exports, integrations, job_alerts, landing, links,
-    magic_links, organisations, passkeys, passwords, registrations, roles, seeker, sessions, submissions, vault,
+    magic_links, organisations, passkeys, passwords, registrations, rfq, roles, seeker, sessions, submissions, vault,
     verification, wallet,
 };
 
@@ -135,6 +135,30 @@ pub fn routes(route: &mut Router) {
         route.post("/vault/rotate", vault::rotate);
         route.post("/vault/rotate/cancel", vault::cancel_rotation);
         route.post("/vault/legacy-migration", vault::migrate_legacy);
+
+        route.put("/dashboard/requests/{id}/rfq", rfq::details::update);
+        route.get("/dashboard/requests/{id}/rfq-pack", rfq::packs::show);
+        route.get("/dashboard/submissions/{id}/rfq", rfq::workspaces::show);
+        route.put(
+            "/dashboard/submissions/{id}/rfq/criteria/{criterion}",
+            rfq::responses::update,
+        );
+        route.post(
+            "/dashboard/submissions/{id}/rfq/criteria/{criterion}/sign-off",
+            rfq::sign_offs::store,
+        );
+        route.put("/dashboard/submissions/{id}/rfq/pricing", rfq::pricing::update);
+        route.post(
+            "/dashboard/submissions/{id}/rfq/pricing/share",
+            rfq::pricing_shares::store,
+        );
+        route.delete(
+            "/dashboard/submissions/{id}/rfq/pricing/share",
+            rfq::pricing_shares::destroy,
+        );
+        route.get("/dashboard/rfq-answers", rfq::answers::index);
+        route.post("/dashboard/rfq-answers", rfq::answers::store);
+        route.delete("/dashboard/rfq-answers/{id}", rfq::answers::destroy);
     });
 
     route

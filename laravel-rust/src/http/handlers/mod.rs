@@ -16,6 +16,7 @@ pub mod organisations;
 pub mod passkeys;
 pub mod passwords;
 pub mod registrations;
+pub mod rfq;
 pub mod roles;
 pub mod seeker;
 pub mod sessions;

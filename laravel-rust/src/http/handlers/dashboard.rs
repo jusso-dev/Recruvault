@@ -107,6 +107,11 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         .filter(|r| matches!(r["status"].as_str(), Some("open" | "closing_soon")))
         .count();
     let show_shared = !shared.is_empty() || !ctx.can(Permission::RequestsCreate);
+    let open_rfqs = if ctx.can(Permission::RequestsCreate) {
+        crate::domain::rfq::open_rfqs(&ctx).await?
+    } else {
+        Vec::new()
+    };
 
     Ok(inertia::render(
         "dashboard/Index",
@@ -120,6 +125,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             roles => roles,
             shared => shared,
             activity => week_series(&created, now),
+            openRfqs => open_rfqs,
             metrics => json!({
                 "activeRoles": active_roles,
                 "candidates": statuses.len(),

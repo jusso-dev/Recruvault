@@ -14,6 +14,7 @@ use crate::domain::fields::{self, DEFAULT_REQUEST_FIELD_KEYS, ROLE_REQUEST_FIELD
 use crate::domain::requests::{self, NewRequest, Recipient, TemplateDefinition};
 use crate::domain::review::can_manage_request;
 use crate::http::handlers::api_documents::{self, Kind};
+use crate::http::handlers::rfq;
 use crate::http::shell;
 use crate::models::{JobRequest, User, ViewMode};
 
@@ -55,6 +56,7 @@ pub async fn create(Authenticated(user): Authenticated<User>, Query(query): Quer
             canManageTemplates => ctx.can(Permission::TemplatesManage),
             roleFields => role_fields,
             defaultKeys => DEFAULT_REQUEST_FIELD_KEYS,
+            apsLevels => crate::domain::rfq::APS_LEVELS,
         },
     ))
 }
@@ -85,6 +87,9 @@ pub struct StoreRole {
     pub fields: Vec<String>,
     pub jd: Option<UploadedFile>,
     pub nda: Option<UploadedFile>,
+    pub is_rfq: Option<String>,
+    #[validate(max_length(50000))]
+    pub rfq: Option<String>,
 }
 
 fn blank(value: Option<String>) -> Option<String> {
@@ -109,6 +114,16 @@ pub async fn store(
     Valid(form): Valid<StoreRole>,
 ) -> laravel::Result<Redirect> {
     let (ctx, _) = guards::require_unlocked_org(Some(&user), Some(Permission::RequestsCreate)).await?;
+    let rfq_details = match (form.is_rfq.is_some(), form.rfq.as_deref()) {
+        (true, Some(raw)) => Some(rfq::parse_form(raw)?),
+        (true, None) => {
+            return Err(laravel::abort_with(
+                422,
+                "Add the RFQ details or untick the RFQ toggle.",
+            ));
+        }
+        (false, _) => None,
+    };
 
     let input = NewRequest {
         title: form.title,
@@ -128,6 +143,9 @@ pub async fn store(
         include_defaults: Some(false),
     };
     let request_id = requests::create(&ctx, input.clone()).await?;
+    if let Some(details) = rfq_details {
+        crate::domain::rfq::save(&ctx, request_id, details).await?;
+    }
 
     // Uploads go through the same path as the REST API, so the JD and NDA are sniffed, sealed,
     // and linked one at a time after the role exists.
@@ -171,6 +189,14 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<U
         }))
     })
     .collect::<laravel::Result<Vec<_>>>()?;
+
+    let rfq = match crate::domain::rfq::find(&ctx, id).await? {
+        Some(detail) => Some(crate::domain::rfq::present(
+            &detail,
+            crate::domain::rfq::slots_used(id).await?,
+        )?),
+        None => None,
+    };
 
     let submissions = db::query!(
         "SELECT id, status, responder_email, submitted_at, purged_at FROM submissions WHERE request_id = {id} ORDER BY created_at DESC"
@@ -223,6 +249,8 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<U
             deliveries => deliveries,
             canSend => ctx.can(Permission::RequestsCreate),
             canExport => ctx.can(Permission::ExportData),
+            rfq => rfq,
+            apsLevels => crate::domain::rfq::APS_LEVELS,
         },
     ))
 }

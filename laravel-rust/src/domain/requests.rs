@@ -363,9 +363,14 @@ pub async fn set_submission_status(ctx: &OrgContext, submission_id: Uuid, status
     }
 
     let now: Timestamp = laravel::now().into();
-    db::query!("UPDATE submissions SET status = {status}, updated_at = {now} WHERE id = {submission_id}")
-        .update()
-        .await?;
+    db::transaction(async |_| {
+        crate::domain::rfq::assert_slot_available(request.id, submission_id, status).await?;
+        db::query!("UPDATE submissions SET status = {status}, updated_at = {now} WHERE id = {submission_id}")
+            .update()
+            .await?;
+        Ok(())
+    })
+    .await?;
 
     audit::record(
         Entry::new(

@@ -15,6 +15,7 @@ pub fn org(ctx: &OrgContext) -> Value {
     if ctx.can(Permission::RequestsCreate) {
         nav.push(item("/dashboard/requests/new", "New role", "requests", true));
         nav.push(item("/dashboard/job-alerts", "Matched alerts", "alerts", false));
+        nav.push(item("/dashboard/rfq-answers", "Answer library", "requests", false));
     }
     if ctx.can(Permission::ApiManage) {
         nav.push(item("/dashboard/integrations", "API & MCP", "integrations", false));
