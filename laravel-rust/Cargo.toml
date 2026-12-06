@@ -11,6 +11,8 @@ name = "app"
 
 [dependencies]
 aes-gcm = "0.11.1"
+aws-config = { version = "1.13", features = ["behavior-version-latest"] }
+aws-sdk-s3 = { version = "1", features = ["behavior-version-latest"] }
 base64 = "0.23.1"
 getrandom = "0.3"
 hex = "0.4.3"
@@ -18,6 +20,7 @@ hkdf = "0.13.0"
 hmac = "0.13.0"
 laravel-rust = { version = "0.2", features = ["database-postgres", "redis", "sqs"] }
 mimalloc = "0.1"
+regex = "1"
 scrypt = "0.12.0"
 serde = { version = "1", features = ["derive"] }
 serde_cbor_2 = "0.13"
