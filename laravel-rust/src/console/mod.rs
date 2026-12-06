@@ -1,6 +1,7 @@
 //! The schedule. Times are UTC, as the Inngest crons were: 16:00 UTC is 02:00 AEST.
 
 mod backups;
+mod env_check;
 
 use laravel::schedule::{self, Schedule};
 use laravel::time::ToSpan;

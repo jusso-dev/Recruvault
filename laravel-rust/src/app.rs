@@ -15,6 +15,18 @@ laravel::db::migrations!(fn migrations = "database/migrations");
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_migrations(migrations())
+        .booted(async |_| {
+            let env = crate::config::production::ProductionEnv::current();
+            let problems = env.problems();
+            if env.is_production() && !problems.is_empty() {
+                let names: Vec<&str> = problems.iter().map(|(name, _)| *name).collect();
+                return Err(laravel::Error::msg(format!(
+                    "The production environment is not safe to start. Run `env:check` for details. Problems with: {}",
+                    names.join(", ")
+                )));
+            }
+            Ok(())
+        })
         .with_schema(laravel::db::schema!("database/schema"))
         .with_auth(|auth, _| {
             auth.session::<Users>();

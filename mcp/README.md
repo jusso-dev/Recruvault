@@ -31,7 +31,7 @@ never exceeds the current role of the member who created it.
 
 ```bash
 claude mcp add recruvault \
-  --env RECRUVAULT_URL=http://localhost:3000 \
+  --env RECRUVAULT_URL=http://localhost:8000 \
   --env RECRUVAULT_API_KEY=rv_your_key \
   -- node /absolute/path/to/mcp/index.mjs
 ```
@@ -47,7 +47,7 @@ Add to the client's MCP config:
       "command": "node",
       "args": ["/absolute/path/to/mcp/index.mjs"],
       "env": {
-        "RECRUVAULT_URL": "http://localhost:3000",
+        "RECRUVAULT_URL": "http://localhost:8000",
         "RECRUVAULT_API_KEY": "rv_your_key"
       }
     }

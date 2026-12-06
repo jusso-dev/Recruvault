@@ -1,0 +1,73 @@
+# Production override:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Removes development port publishing and every default password, and refuses to start without
+# real secrets. Supply them at runtime; never in this file or the image. The app also refuses a
+# production boot that fails `env:check`.
+#
+# Only the app is published, on 127.0.0.1:8000 for a TLS reverse proxy on the same host.
+
+x-prod-env: &prod-env
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_KEY: ${APP_KEY:?set APP_KEY}
+  APP_URL: ${APP_URL:?set APP_URL}
+  DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
+  LOCAL_KEK: ${LOCAL_KEK:?set LOCAL_KEK}
+  BOOTSTRAP_TOKEN: ${BOOTSTRAP_TOKEN:-}
+  AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?set AWS_ACCESS_KEY_ID}
+  AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?set AWS_SECRET_ACCESS_KEY}
+  S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET}
+  MAIL_MAILER: resend
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:?set MAIL_FROM_ADDRESS}
+  RESEND_API_KEY: ${RESEND_API_KEY:?set RESEND_API_KEY}
+  ALLOW_RECRUITER_SIGNUP: "false"
+
+x-hardened: &hardened
+  read_only: true
+  tmpfs:
+    - /tmp
+    - /app/storage
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  app:
+    <<: *hardened
+    ports: !override
+      - "127.0.0.1:8000:8000"
+    environment: *prod-env
+
+  worker:
+    <<: *hardened
+    environment: *prod-env
+
+  scheduler:
+    <<: *hardened
+    environment: *prod-env
+
+  migrate:
+    <<: *hardened
+    environment: *prod-env
+
+  db:
+    ports: !override []
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
+
+  minio:
+    ports: !override []
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+
+  minio-init:
+    environment:
+      MINIO_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
+      MINIO_PASS: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+      APP_KEY_ID: ${AWS_ACCESS_KEY_ID:?set AWS_ACCESS_KEY_ID}
+      APP_SECRET: ${AWS_SECRET_ACCESS_KEY:?set AWS_SECRET_ACCESS_KEY}

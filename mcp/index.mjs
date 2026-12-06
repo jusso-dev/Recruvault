@@ -11,11 +11,11 @@ import { z } from "zod";
  * scopes it carries, and registers only the tools that key can use.
  *
  * Config (env):
- *   RECRUVAULT_URL       base URL (default http://localhost:3000)
+ *   RECRUVAULT_URL       base URL (default http://localhost:8000)
  *   RECRUVAULT_API_KEY   an rv_ API key from Settings -> API keys (required)
  */
 
-const BASE = (process.env.RECRUVAULT_URL ?? "http://localhost:3000").replace(/\/$/, "");
+const BASE = (process.env.RECRUVAULT_URL ?? "http://localhost:8000").replace(/\/$/, "");
 const API_KEY = process.env.RECRUVAULT_API_KEY;
 if (!API_KEY) {
   console.error("RECRUVAULT_API_KEY is required.");
