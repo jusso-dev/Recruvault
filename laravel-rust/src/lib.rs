@@ -1,4 +1,6 @@
+pub mod access;
 mod app;
+pub mod audit;
 pub mod auth;
 pub mod config;
 mod console;

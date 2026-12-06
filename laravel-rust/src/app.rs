@@ -3,6 +3,7 @@ use laravel::{Application, inertia};
 
 use crate::auth::users::Users;
 use crate::crypto::unlock::share_vault_unlock;
+use crate::http::capture_request_meta;
 
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
 use crate::routes;
@@ -26,6 +27,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, _| {
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests))
+                    .append(capture_request_meta)
                     .append(share_vault_unlock)
                     .append(example_middleware);
             });
