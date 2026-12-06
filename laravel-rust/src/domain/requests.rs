@@ -367,6 +367,8 @@ pub async fn set_submission_status(ctx: &OrgContext, submission_id: Uuid, status
         .update()
         .await?;
 
+    let contributors =
+        crate::domain::automation::contributors_to_submission(request.id, submission.candidate_account_id).await?;
     audit::record(
         Entry::new(
             ActorType::OrgUser,
@@ -376,7 +378,12 @@ pub async fn set_submission_status(ctx: &OrgContext, submission_id: Uuid, status
             Some(&submission_id.to_string()),
         )
         .org(ctx.org_id)
-        .meta(&RequestMeta::current()),
+        .meta(&RequestMeta::current())
+        .metadata(crate::domain::automation::human_decision(
+            &ctx.user_id,
+            status,
+            &contributors,
+        )),
     )
     .await?;
 

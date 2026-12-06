@@ -240,6 +240,7 @@ pub async fn respond(Params(token): Params<String>, request: Request) -> laravel
         "links/Respond",
         props! {
             token => token,
+            decisionNotice => crate::domain::automation_register::candidate_notice(org.id).await?,
             orgName => org.name,
             retentionDays => org.retention_days,
             role => json!({

@@ -2,6 +2,7 @@ import type { FormComponentRef } from '@inertiajs/core';
 import { Form, Head, router } from '@inertiajs/react';
 import { useRef } from 'react';
 
+import { DecisionNotice, type DecisionNoticeItem } from '@/components/decision-notice';
 import {
     Badge,
     Button,
@@ -28,6 +29,7 @@ interface Field {
 interface Props {
     token: string;
     orgName: string;
+    decisionNotice: { automation: DecisionNoticeItem[] };
     retentionDays: number;
     role: {
         title: string;
@@ -259,6 +261,7 @@ export default function Respond(props: Props) {
                                         automatically after {props.retentionDays} days.
                                     </span>
                                 </label>
+                                <DecisionNotice orgName={orgName} automation={props.decisionNotice.automation} />
                                 {role.ndaDocumentId && (
                                     <label className="flex items-start gap-2 text-sm">
                                         <input type="checkbox" name="nda" required className="mt-0.5" />

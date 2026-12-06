@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { ArrowUpRight, CheckCircle2, ChevronRight, CircleAlert, FileClock, LockKeyhole } from 'lucide-react';
 
 import { AppShell, type Shell } from '@/components/app-shell';
+import { DecisionNotice, type DecisionNoticeItem } from '@/components/decision-notice';
 import { DistributionChart, MetricLedger, TrendChart, type DistributionItem } from '@/components/dashboard-visuals';
 import { Badge, ButtonLink, Card, CardContent, statusBadgeVariant } from '@/components/ui';
 import { applicationStatusLabel } from '@/lib/application-status';
@@ -26,9 +27,18 @@ interface Props {
     activity: { start: string; value: number }[];
     distribution: DistributionItem[];
     recent: { id: string; status: string; requestTitle: string; orgName: string; expiresAt: string | null }[];
+    decisionNotices: { orgName: string; automation: DecisionNoticeItem[] }[];
 }
 
-export default function Overview({ shell, firstName, metrics, activity, distribution, recent }: Props) {
+export default function Overview({
+    shell,
+    firstName,
+    metrics,
+    activity,
+    distribution,
+    recent,
+    decisionNotices,
+}: Props) {
     const points = activity.map((month) => ({
         label: new Date(month.start).toLocaleDateString('en-AU', { month: 'short' }),
         value: month.value,
@@ -256,6 +266,30 @@ export default function Overview({ shell, firstName, metrics, activity, distribu
                         </CardContent>
                     </Card>
                 </section>
+
+                {decisionNotices.length > 0 && (
+                    <section aria-labelledby="decisions-heading">
+                        <Card>
+                            <div className="border-b border-stone-100 px-5 py-4">
+                                <h2 id="decisions-heading" className="text-sm font-semibold text-stone-900">
+                                    How decisions are made
+                                </h2>
+                                <p className="mt-0.5 text-xs text-stone-500">
+                                    A person makes every shortlisting decision. Automation each organisation you applied
+                                    to has switched on is listed below.
+                                </p>
+                            </div>
+                            <CardContent className="space-y-3">
+                                {decisionNotices.map((notice) => (
+                                    <div key={notice.orgName}>
+                                        <p className="mb-1.5 text-xs font-semibold text-stone-700">{notice.orgName}</p>
+                                        <DecisionNotice orgName={notice.orgName} automation={notice.automation} />
+                                    </div>
+                                ))}
+                            </CardContent>
+                        </Card>
+                    </section>
+                )}
             </div>
         </AppShell>
     );

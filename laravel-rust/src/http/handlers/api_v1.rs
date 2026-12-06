@@ -471,3 +471,17 @@ pub async fn recruiter_report(request: Request) -> ApiResult {
     let data = crate::domain::reports::load(&caller.ctx).await.api()?;
     ok(crate::domain::reports::build(&data, laravel::now().into()))
 }
+
+/// The APP 1.7 register, read-only: Recruvault's automation, the organisation's own entries, and
+/// the latest generated privacy-policy disclosure.
+pub async fn automation_register(request: Request) -> ApiResult {
+    let caller = api::org_caller(&request, None, "register:read").await.api()?;
+    let org = caller.ctx.org_id;
+    let items = crate::domain::automation_register::register(org).await.api()?;
+    let disclosure = crate::domain::automation_register::latest_disclosure(org).await.api()?;
+    ok(json!({
+        "registryVersion": crate::domain::automation::REGISTRY_VERSION,
+        "items": items,
+        "latestDisclosure": disclosure,
+    }))
+}

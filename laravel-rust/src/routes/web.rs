@@ -7,6 +7,7 @@ use crate::http::handlers::{
     magic_links, organisations, passkeys, passwords, registrations, roles, seeker, sessions, submissions, vault,
     verification, wallet,
 };
+use crate::http::handlers::{automation_disclosures, automation_register};
 
 pub fn routes(route: &mut Router) {
     route.get("/", landing::show);
@@ -135,6 +136,21 @@ pub fn routes(route: &mut Router) {
         route.post("/vault/rotate", vault::rotate);
         route.post("/vault/rotate/cancel", vault::cancel_rotation);
         route.post("/vault/legacy-migration", vault::migrate_legacy);
+
+        route.get("/dashboard/settings/automation", automation_register::index);
+        route.post("/dashboard/settings/automation/entries", automation_register::store);
+        route.patch(
+            "/dashboard/settings/automation/entries/{id}",
+            automation_register::update,
+        );
+        route.delete(
+            "/dashboard/settings/automation/entries/{id}",
+            automation_register::destroy,
+        );
+        route.post(
+            "/dashboard/settings/automation/disclosures",
+            automation_disclosures::store,
+        );
     });
 
     route

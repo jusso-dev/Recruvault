@@ -114,6 +114,18 @@ pub async fn overview(Authenticated(user): Authenticated<User>) -> laravel::Resu
         })
         .collect::<laravel::Result<Vec<_>>>()?;
 
+    let decision_orgs = db::query!(
+        "SELECT DISTINCT o.id, o.name FROM submissions s JOIN requests r ON r.id = s.request_id
+         JOIN organisations o ON o.id = r.org_id WHERE s.candidate_account_id = {account} ORDER BY o.name"
+    )
+    .select()
+    .await?;
+    let mut decision_notices = Vec::new();
+    for row in &decision_orgs {
+        let notice = crate::domain::automation_register::candidate_notice(row.try_get("id")?).await?;
+        decision_notices.push(json!({ "orgName": row.try_get::<String>("name")?, "automation": notice.automation }));
+    }
+
     Ok(inertia::render(
         "seeker/Overview",
         props! {
@@ -142,6 +154,7 @@ pub async fn overview(Authenticated(user): Authenticated<User>) -> laravel::Resu
                 { "label": "Placed", "value": count(&["placed"]), "tone": "placed" },
             ]),
             recent => recent,
+            decisionNotices => decision_notices,
         },
     ))
 }

@@ -5,7 +5,7 @@ use laravel::time::{SignedDuration, Timestamp};
 
 pub const LEGACY_SCOPE: &str = "legacy:full";
 
-pub const ALL: [&str; 12] = [
+pub const ALL: [&str; 13] = [
     "reports:read",
     "roles:read",
     "roles:write",
@@ -18,9 +18,10 @@ pub const ALL: [&str; 12] = [
     "documents:read",
     "applications:read",
     "match:read",
+    "register:read",
 ];
 
-pub const ORG: [&str; 8] = [
+pub const ORG: [&str; 9] = [
     "reports:read",
     "roles:read",
     "roles:write",
@@ -29,6 +30,7 @@ pub const ORG: [&str; 8] = [
     "submissions:read",
     "submissions:write",
     "match:read",
+    "register:read",
 ];
 pub const CANDIDATE: [&str; 4] = ["profile:read", "profile:write", "documents:read", "applications:read"];
 
@@ -61,6 +63,7 @@ pub fn description(scope: &str) -> &'static str {
         "documents:read" => "Read career-document metadata",
         "applications:read" => "Read applications",
         "match:read" => "Match candidates",
+        "register:read" => "Read the automated-decision register",
         _ => "",
     }
 }
