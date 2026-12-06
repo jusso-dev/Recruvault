@@ -10,9 +10,10 @@ use serde_json::json;
 use crate::access::guards;
 use crate::access::rbac::Permission;
 use crate::audit::{self, Entry};
-use crate::domain::requests;
+use crate::crypto::keys::KeyMaterial;
 use crate::domain::retention;
 use crate::domain::review::load_for_review;
+use crate::domain::{clearance, requests};
 use crate::http::{RequestMeta, shell};
 use crate::models::{ActorType, User};
 
@@ -21,7 +22,8 @@ pub async fn show(
     Params((_role, id)): Params<(Uuid, Uuid)>,
 ) -> laravel::Result<Page> {
     let (ctx, vault) = guards::require_unlocked_org(Some(&user), None).await?;
-    let review = load_for_review(&ctx, id, vault.crk).await?;
+    let review = load_for_review(&ctx, id, vault.crk.clone()).await?;
+    let clearance = clearance::for_submission(id, &review.request, &ctx.org_name, &KeyMaterial::crk(vault.crk)).await?;
     let org = ctx.org_id;
 
     let reviewers = if ctx.can(Permission::RequestsCreate) {
@@ -90,6 +92,8 @@ pub async fn show(
             canSetStatus => ctx.can(Permission::SubmissionsViewOwn),
             canDelete => ctx.can(Permission::DeletionAction),
             representation => representation,
+            clearance => clearance,
+            canAttest => crate::access::rbac::can_attest_clearance(ctx.role),
         },
     ))
 }

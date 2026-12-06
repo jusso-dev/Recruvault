@@ -270,30 +270,6 @@ export function RoleTalentPoolPanel({ roleId, pool }: { roleId: string; pool: Ro
                     to share. Suggestions are a starting point for your judgement: nobody is contacted unless you invite
                     them.
                 </p>
-                <ActionForm
-                    action={`/dashboard/requests/${roleId}/clearance`}
-                    method="put"
-                    className="flex max-w-md items-end gap-2"
-                >
-                    <div className="flex-1">
-                        <Label htmlFor="clearanceRequired">Clearance this role needs</Label>
-                        <Select
-                            id="clearanceRequired"
-                            name="clearance_required"
-                            defaultValue={pool.clearanceRequired ?? ''}
-                        >
-                            <option value="">Not stated</option>
-                            {CLEARANCE_OPTIONS.map(([value, label]) => (
-                                <option key={value} value={value}>
-                                    {label}
-                                </option>
-                            ))}
-                        </Select>
-                    </div>
-                    <Button type="submit" variant="secondary">
-                        Save
-                    </Button>
-                </ActionForm>
                 {n === 0 ? (
                     <p className="text-sm text-stone-500">No one in your talent pool fits this role yet.</p>
                 ) : (

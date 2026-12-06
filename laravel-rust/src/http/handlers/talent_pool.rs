@@ -137,24 +137,6 @@ pub async fn dismiss(Authenticated(user): Authenticated<User>, Params(id): Param
     Ok(Redirect::back())
 }
 
-#[laravel::input]
-#[validate(authenticated)]
-pub struct Clearance {
-    #[validate(max_length(32))]
-    pub clearance_required: Option<String>,
-}
-
-pub async fn update_clearance(
-    Authenticated(user): Authenticated<User>,
-    Params(id): Params<Uuid>,
-    Valid(form): Valid<Clearance>,
-) -> laravel::Result<Redirect> {
-    let (ctx, _) = guards::require_unlocked_org(Some(&user), Some(Permission::RequestsCreate)).await?;
-    talent_pool::set_clearance_requirement(&ctx, id, form.clearance_required).await?;
-    inertia::flash("toast", "Clearance requirement saved.")?;
-    Ok(Redirect::back())
-}
-
 /// The seeker's opt-ins, and organisations they could join, for the Applications page.
 pub async fn seeker_props(account: Uuid) -> laravel::Result<serde_json::Value> {
     Ok(json!({

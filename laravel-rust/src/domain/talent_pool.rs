@@ -569,27 +569,6 @@ pub async fn for_role(ctx: &OrgContext, request_id: Uuid) -> laravel::Result<Val
     }))
 }
 
-/// Records the clearance a role needs, so suggestions can show the candidate's against it.
-pub async fn set_clearance_requirement(
-    ctx: &OrgContext,
-    request_id: Uuid,
-    level: Option<String>,
-) -> laravel::Result<()> {
-    let level = level.map(|l| l.trim().to_lowercase()).filter(|l| !l.is_empty());
-    if level.as_deref().is_some_and(|l| !CLEARANCE_ORDER.contains(&l)) {
-        return Err(invalid("Choose a supported clearance level."));
-    }
-    manageable_role(ctx, request_id).await?;
-    db::transaction(async |_| {
-        db::query!("UPDATE requests SET clearance_required = {level} WHERE id = {request_id}")
-            .update()
-            .await?;
-        RefreshPoolSuggestions { request_id }.dispatch().await?;
-        Ok(())
-    })
-    .await
-}
-
 async fn open_suggestion(ctx: &OrgContext, suggestion_id: Uuid) -> laravel::Result<db::AnyRow> {
     if !ctx.can(Permission::RequestsCreate) {
         return Err(Denied::PermissionDenied.into());

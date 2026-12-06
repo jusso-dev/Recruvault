@@ -42,4 +42,7 @@ pub struct JobRequest {
     pub opportunity_ref: Option<String>,
     #[default]
     pub representation_required: bool,
+    pub clearance_required: Option<String>,
+    #[default]
+    pub clearance_sponsor: String,
 }

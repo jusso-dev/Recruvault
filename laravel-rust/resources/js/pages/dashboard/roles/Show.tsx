@@ -4,6 +4,7 @@ import { ActionForm } from '@/components/action-form';
 import { AppShell, type Shell } from '@/components/app-shell';
 import { RfqCountdownBadge, RfqFields, SlotsUsed, type Rfq } from '@/components/rfq';
 import { PoolNudge, RoleTalentPoolPanel, type RoleTalentPool } from '@/components/talent-pool';
+import { ClearanceRequirementCard, type ClearanceRequirement } from '@/components/clearance';
 import {
     Badge,
     Button,
@@ -58,6 +59,7 @@ interface Props {
     rfq: Rfq | null;
     apsLevels: string[];
     talentPool: RoleTalentPool | null;
+    clearance: ClearanceRequirement;
 }
 
 export default function ShowRole({
@@ -71,6 +73,7 @@ export default function ShowRole({
     rfq,
     apsLevels,
     talentPool,
+    clearance,
 }: Props) {
     const isRfq = rfq?.isRfq ?? false;
     return (
@@ -301,6 +304,7 @@ export default function ShowRole({
                 </div>
 
                 {talentPool && <RoleTalentPoolPanel roleId={role.id} pool={talentPool} />}
+                <ClearanceRequirementCard roleId={role.id} clearance={clearance} canEdit={canSend} />
 
                 <Card>
                     <CardHeader>

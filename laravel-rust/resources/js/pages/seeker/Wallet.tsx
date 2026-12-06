@@ -1,5 +1,6 @@
 import { ActionForm } from '@/components/action-form';
 import { AppShell, type Shell } from '@/components/app-shell';
+import { ClearanceRecordCard, type ClearanceRecord } from '@/components/clearance';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Label, Select } from '@/components/ui';
 
 interface Props {
@@ -15,9 +16,10 @@ interface Props {
         keptUntil: string | null;
     }[];
     profile: { discoverable: boolean; clearanceLevel: string | null; location: string | null; skills: string[] } | null;
+    clearance: ClearanceRecord | null;
 }
 
-export default function Wallet({ shell, items, types, shares, profile }: Props) {
+export default function Wallet({ shell, items, types, shares, profile, clearance }: Props) {
     const missingTypes = types.filter((t) => !items.some((i) => i.type === t.type));
 
     return (
@@ -93,6 +95,8 @@ export default function Wallet({ shell, items, types, shares, profile }: Props) 
                         </ActionForm>
                     </CardContent>
                 </Card>
+
+                <ClearanceRecordCard record={clearance} />
 
                 <Card>
                     <CardHeader>

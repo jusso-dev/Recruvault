@@ -3,6 +3,7 @@ use laravel::http::middleware::{PreventRequestForgery, Throttle, ValidateSignatu
 use laravel::prelude::*;
 
 use crate::http::handlers::talent_pool;
+use crate::http::handlers::clearance;
 use crate::http::handlers::{
     api_keys, audit_trail, backups, dashboard, documents, exports, integrations, job_alerts, landing, links,
     magic_links, organisations, passkeys, passwords, registrations, rfq, roles, seeker, sessions, submissions, vault,
@@ -191,9 +192,12 @@ pub fn routes(route: &mut Router) {
         route.patch("/talent-pool/{id}", talent_pool::update);
         route.delete("/talent-pool/{id}", talent_pool::destroy);
         route.post("/dashboard/requests/{id}/pool-suggestions", talent_pool::refresh);
-        route.put("/dashboard/requests/{id}/clearance", talent_pool::update_clearance);
         route.post("/dashboard/pool-suggestions/{id}/invitations", talent_pool::invite);
         route.delete("/dashboard/pool-suggestions/{id}", talent_pool::dismiss);
+        route.put("/wallet/clearance", clearance::update);
+        route.delete("/wallet/clearance", clearance::destroy);
+        route.put("/dashboard/requests/{id}/clearance", clearance::update_requirement);
+        route.post("/dashboard/submissions/{id}/clearance-attestation", clearance::attest);
     });
 
     route

@@ -15,7 +15,7 @@ use serde::Serialize;
 
 use crate::models::DecisionType;
 
-pub const REGISTRY_VERSION: &str = "2026-12-07.1";
+pub const REGISTRY_VERSION: &str = "2026-12-07.2";
 
 /// The organisation settings a process's `enabled` test reads. Load once per request with
 /// [`OrgAutomation::load`]; add a field here when a new process depends on another setting.
@@ -141,10 +141,41 @@ pub static REGISTRY: &[SystemProcess] = &[
         sources: &["fn:scan::scan"],
         enabled: always,
     },
+    SystemProcess {
+        key: "talent_pool_suggestions",
+        name: "Talent pool suggestions",
+        what_it_does: "When a role opens or changes, compares the preferences past applicants chose to share with the organisation (skills, locations, clearance level, availability) with the role's skills, location and clearance requirement, and lists people who may fit, with the reason for each.",
+        personal_information: &[
+            "Skills, locations and availability a past applicant chose to share",
+            "Self-declared security clearance level",
+            "Date of their last application to the organisation",
+        ],
+        decision_type: DecisionType::SubstantiallyAssists,
+        decision_reason: "The ordered list could influence which past applicants a recruiter invites to a new role, so the program is treated as substantially assisting that decision.",
+        human_oversight: "A recruiter reviews each suggestion and chooses to invite or dismiss it. Nobody is contacted, shortlisted or rejected automatically.",
+        opt_out: "Only people who asked to be kept in mind for future roles are included. They can withdraw or let the permission lapse at any time under Applications in their Recruvault account.",
+        sources: &[
+            "job:talent-pool.refresh-suggestions",
+            "fn:matching::clearance_rank",
+        ],
+        enabled: always,
+    },
 ];
 
 /// Automation that touches personal information but makes no decision about a person.
 pub static NOT_DECISIONS: &[(&str, &str)] = &[
+    (
+        "job:representation.duplicate",
+        "Tells an organisation that another representation exists for an opportunity, without naming the other organisation. It informs; it does not decide anything about the candidate.",
+    ),
+    (
+        "job:talent-pool.renewal-reminder",
+        "Reminds a person that their talent pool permission is about to lapse. Renewing is their choice.",
+    ),
+    (
+        "schedule:talent-pool-expiry",
+        "Ends talent pool permissions on the expiry date the person agreed to.",
+    ),
     (
         "job:request.deliver",
         "Delivers a secure link a recruiter chose to send.",

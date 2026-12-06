@@ -196,6 +196,7 @@ pub async fn wallet(Authenticated(user): Authenticated<User>) -> laravel::Result
 
     let (ctx, vault) = guards::require_unlocked_candidate(Some(&user)).await?;
     let account = ctx.candidate_account_id;
+    let clearance = crate::domain::clearance::load(account, vault.crk.clone()).await?;
     let material = KeyMaterial::crk(vault.crk);
     let types: Vec<Value> = wallet_item_types()
         .filter_map(|f| Some(json!({ "type": f.wallet_type?, "label": f.label })))
@@ -272,7 +273,10 @@ pub async fn wallet(Authenticated(user): Authenticated<User>) -> laravel::Result
 
     Ok(inertia::render(
         "seeker/Wallet",
-        props! { shell => shell::seeker(&ctx), items => items, types => types, shares => shares, profile => profile },
+        props! {
+            shell => shell::seeker(&ctx), items => items, types => types, shares => shares, profile => profile,
+            clearance => clearance,
+        },
     ))
 }
 

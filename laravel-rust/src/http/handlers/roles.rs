@@ -264,6 +264,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<U
             rfq => rfq,
             apsLevels => crate::domain::rfq::APS_LEVELS,
             talentPool => pool,
+            clearance => crate::domain::clearance::requirement(&role),
         },
     ))
 }

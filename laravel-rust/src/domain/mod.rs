@@ -1,5 +1,6 @@
 pub mod automation;
 pub mod automation_register;
+pub mod clearance;
 pub mod fields;
 pub mod job_alerts;
 pub mod links;

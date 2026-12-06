@@ -397,7 +397,7 @@ async fn suggestions_carry_only_what_the_candidate_shared(app: Application) -> l
     }
 
     // A stated requirement is shown against what was shared...
-    talent_pool::set_clearance_requirement(&acme.ctx, open, Some("nv1".into())).await?;
+    app::domain::clearance::set_requirement(&acme.ctx, open, Some("nv1"), "none").await?;
     let pool = talent_pool::suggestions_for(&acme.ctx, open).await?;
     assert_eq!(pool[0].clearance_required.as_deref(), Some("nv1"));
     assert_eq!(pool[0].clearance_met, Some(false));
