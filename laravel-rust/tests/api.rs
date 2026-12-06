@@ -1,9 +1,188 @@
+use app::access::guards::{require_candidate, resolve_org_user};
+use app::api::keys::{self, Owner};
+use app::crypto::keys::{self as crypto_keys, NewVault};
+use app::crypto::vault::random_bytes;
+use app::models::{Membership, OrgRole, Organisation, User};
+use laravel::db;
+use laravel::model::create;
 use laravel::testing::prelude::*;
+use serde_json::json;
+
+struct Tenant {
+    owner: User,
+    key: String,
+    key_id: laravel::str::Uuid,
+}
+
+async fn tenant(slug: &str, role: OrgRole, scopes: &[&str]) -> laravel::Result<Tenant> {
+    let owner = create!(User::factory().org() { email: format!("{slug}@example.com") }).await?;
+    let org = create!(Organisation { name: slug, slug: slug }).await?;
+    let (org_id, user_id) = (org.id, owner.id.clone());
+    create!(Membership {
+        org_id,
+        user_id: &user_id,
+        role
+    })
+    .await?;
+
+    let crk = random_bytes::<32>().to_vec();
+    let vault = crypto_keys::insert_vault_key(NewVault::active("organisation", org.id, &crk)).await?;
+    let scopes: Vec<String> = scopes.iter().map(|s| s.to_string()).collect();
+    let issued = keys::issue(
+        Owner::Organisation,
+        org.id,
+        &owner.id,
+        "agent",
+        &scopes,
+        30,
+        &crk,
+        vault.id,
+        None,
+    )
+    .await?;
+
+    Ok(Tenant {
+        owner,
+        key: issued.key,
+        key_id: issued.id,
+    })
+}
 
 #[laravel::test]
-async fn the_api_reports_laravels_version(app: Application) {
-    app.get("/api/version")
+async fn the_api_is_explicit_about_scopes(app: Application) -> laravel::Result<()> {
+    let acme = tenant("acme", OrgRole::Owner, &["roles:read", "roles:write"]).await?;
+
+    app.post("/api/v1/requests")
+        .token(&acme.key)
+        .json(json!({ "title": "Cleared analyst", "skills": ["rust"] }))
         .await
-        .assert_ok()
-        .assert_json(json!({ "laravel": laravel::VERSION }));
+        .assert_status(201);
+
+    let listed = app.get("/api/v1/requests").token(&acme.key).await;
+    listed.assert_ok();
+    assert_eq!(listed.json()["requests"].as_array().map(Vec::len), Some(1));
+
+    app.post("/api/v1/match")
+        .token(&acme.key)
+        .json(json!({ "skills": ["rust"] }))
+        .await
+        .assert_status(403)
+        .assert_json_path(
+            "error",
+            "This API key does not include the required scope (match:read).",
+        );
+
+    app.get("/api/v1/requests")
+        .token("rv_not-a-real-key")
+        .await
+        .assert_status(401);
+    app.get("/api/v1/requests")
+        .token("not-even-prefixed")
+        .await
+        .assert_status(401);
+
+    let described = app.get("/api/v1/me/key").token(&acme.key).await;
+    described.assert_ok();
+    assert_eq!(described.json()["key"]["kind"], "organisation");
+    assert!(!described.text().contains(&acme.key));
+
+    let _ = acme.owner;
+    Ok(())
+}
+
+#[laravel::test]
+async fn tenants_cannot_see_each_others_roles(app: Application) -> laravel::Result<()> {
+    let acme = tenant("acme-a", OrgRole::Owner, &["roles:read", "roles:write"]).await?;
+    let globex = tenant("globex", OrgRole::Owner, &["roles:read"]).await?;
+
+    let created = app
+        .post("/api/v1/requests")
+        .token(&acme.key)
+        .json(json!({ "title": "Secret role" }))
+        .await;
+    let id = created.json()["id"].as_str().expect("id").to_owned();
+
+    app.get(format!("/api/v1/requests/{id}"))
+        .token(&globex.key)
+        .await
+        .assert_status(404);
+    app.get(format!("/api/v1/requests/{id}"))
+        .token(&acme.key)
+        .await
+        .assert_ok();
+    let theirs = app.get("/api/v1/requests").token(&globex.key).await;
+    assert_eq!(theirs.json()["requests"].as_array().map(Vec::len), Some(0));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn revoked_keys_and_removed_members_stop_working(app: Application) -> laravel::Result<()> {
+    let acme = tenant("acme-r", OrgRole::Owner, &["roles:read"]).await?;
+    app.get("/api/v1/requests").token(&acme.key).await.assert_ok();
+
+    let ctx = resolve_org_user(Some(&acme.owner), None).await.expect("ctx");
+    keys::revoke_org_key(&ctx, acme.key_id).await?;
+    app.get("/api/v1/requests").token(&acme.key).await.assert_status(401);
+
+    let recruiter = tenant("acme-m", OrgRole::Recruiter, &["roles:read"]).await?;
+    let user_id = recruiter.owner.id.clone();
+    db::query!("DELETE FROM memberships WHERE user_id = {user_id}")
+        .delete()
+        .await?;
+    app.get("/api/v1/requests")
+        .token(&recruiter.key)
+        .await
+        .assert_status(401);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn job_seeker_keys_reach_only_their_own_record(app: Application) -> laravel::Result<()> {
+    let seeker = create!(User::factory() { email: "seeker@example.com" }).await?;
+    let ctx = require_candidate(Some(&seeker)).await?;
+    let crk = random_bytes::<32>().to_vec();
+    let vault = crypto_keys::insert_vault_key(NewVault::active("candidate", ctx.candidate_account_id, &crk)).await?;
+    let scopes = vec!["profile:read".to_string(), "profile:write".to_string()];
+    let issued = keys::issue(
+        Owner::Candidate,
+        ctx.candidate_account_id,
+        &seeker.id,
+        "agent",
+        &scopes,
+        30,
+        &crk,
+        vault.id,
+        None,
+    )
+    .await?;
+
+    app.patch("/api/v1/me/profile")
+        .token(&issued.key)
+        .json(json!({ "discoverable": true, "clearanceLevel": "nv1", "skills": ["rust"] }))
+        .await
+        .assert_ok();
+    app.patch("/api/v1/me/profile")
+        .token(&issued.key)
+        .json(json!({ "citizenship": "AU" }))
+        .await
+        .assert_status(400);
+    app.get("/api/v1/requests").token(&issued.key).await.assert_status(401);
+    app.get("/api/v1/me/applications")
+        .token(&issued.key)
+        .await
+        .assert_status(403);
+
+    let profile = app.get("/api/v1/me/profile").token(&issued.key).await;
+    assert_eq!(profile.json()["profile"]["clearanceLevel"], "nv1");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn health_reports_readiness(app: Application) {
+    let response = app.get("/api/health").await;
+    assert_eq!(response.json()["database"], "ok");
+    assert_eq!(response.json()["check"], "readiness");
 }
