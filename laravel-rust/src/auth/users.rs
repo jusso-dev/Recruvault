@@ -11,6 +11,11 @@ use crate::models::User;
 /// tombstones can't sign in or stay signed in.
 pub struct Users;
 
+#[laravel::container::singleton]
+async fn users() -> laravel::Result<Users> {
+    Ok(Users)
+}
+
 impl UserProvider for Users {
     type User = User;
 

@@ -14,4 +14,5 @@ pub struct Passkey {
     pub transports: Option<String>,
     pub aaguid: Option<String>,
     pub created_at: Option<Timestamp>,
+    pub webauthn: Option<serde_json::Value>,
 }

@@ -1,15 +1,17 @@
-use laravel::auth::{Authenticatable, RememberToken};
+use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
 use laravel::hash::PasswordHash;
+use laravel::mail::Address;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
 #[model(table = "user")]
-#[derive(Authenticatable)]
+#[derive(Authenticatable, MustVerifyEmail)]
 pub struct User {
     pub id: String,
     pub name: String,
     pub email: String,
     #[default]
+    #[auth(email_verified_at)]
     pub email_verified: bool,
     pub image: Option<String>,
     #[default]
@@ -37,6 +39,12 @@ impl User {
     /// better-auth generated 32-character alphanumeric IDs; new users keep that shape.
     pub fn new_id() -> String {
         laravel::str::random(32)
+    }
+}
+
+impl From<&User> for Address {
+    fn from(user: &User) -> Self {
+        Address::new(&user.email).with_name(&user.name)
     }
 }
 
