@@ -1,6 +1,7 @@
 //! Placement compliance records: the organisation's placements with the licence register, one
 //! placement's record, and its edits.
 
+use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::str::Uuid;
@@ -8,6 +9,7 @@ use laravel::time::civil::Date;
 use serde_json::json;
 
 use crate::access::guards;
+use crate::access::rbac::Permission;
 use crate::audit::{self, Entry};
 use crate::domain::placements::{self, LICENSING_SCHEMES, PlacementInput, parse_basis_points, parse_cents};
 use crate::http::{RequestMeta, shell};
@@ -86,6 +88,12 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<U
     .await?;
 
     let candidate_linked = access.submission.candidate_account_id.is_some();
+    let submission_id = access.submission.id;
+    let timesheets_enabled =
+        db::query!("SELECT 1 AS found FROM timesheet_setups WHERE submission_id = {submission_id}")
+            .select_one()
+            .await?
+            .is_some();
     Ok(inertia::render(
         "dashboard/placements/Show",
         props! {
@@ -96,6 +104,8 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<U
             requestId => access.request.id,
             candidate => access.submission.responder_email.clone(),
             candidateLinked => candidate_linked,
+            timesheetsEnabled => timesheets_enabled,
+            canViewTimesheets => ctx.can(Permission::ExportData),
             register => register,
             schemes => schemes(),
             today => placements::today(),

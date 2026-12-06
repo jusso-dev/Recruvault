@@ -102,4 +102,18 @@ fn schedule(schedule: &mut Schedule) {
         .hourly_at(40)
         .name("referee-reminders")
         .on_one_runner();
+
+    // 21:00 UTC is 08:00 AEDT: reminders land at the start of the Australian working day.
+    schedule
+        .call(async || crate::jobs::timesheets::queue_contractor_reminders().await.map(|_| ()))
+        .daily_at("21:00")
+        .name("timesheet-contractor-reminders")
+        .on_one_runner();
+
+    schedule
+        .call(async || crate::jobs::timesheets::queue_approver_reminders().await.map(|_| ()))
+        .hourly_at(5)
+        .name("timesheet-approver-reminders")
+        .without_overlapping_for(55.minutes())
+        .on_one_runner();
 }

@@ -9,6 +9,7 @@ import {
     Handshake,
     LayoutDashboard,
     BellRing,
+    CalendarClock,
     Settings2,
     ScrollText,
     type LucideIcon,
@@ -29,7 +30,8 @@ export type AppNavIcon =
     | 'integrations'
     | 'alerts'
     | 'register'
-    | 'placements';
+    | 'placements'
+    | 'timesheets';
 
 export interface AppNavItem {
     href: string;
@@ -50,6 +52,7 @@ const ICONS: Record<AppNavIcon, LucideIcon> = {
     alerts: BellRing,
     register: ScrollText,
     placements: Handshake,
+    timesheets: CalendarClock,
 };
 
 function initials(name: string) {

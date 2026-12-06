@@ -165,7 +165,11 @@ pub fn document() -> Value {
             "/margin-steps/{id}": { "patch": op("Confirm a margin step was applied", "placements:write", "placements") },
             "/submissions/{id}/signals": { "get": op("List an application's integrity signals", "submissions:read", "submissions") },
             "/submissions/{id}/signals/{signal}": { "patch": op("Mark a signal reviewed, or dismiss it with a note", "submissions:write", "submissions") },
-            "/submissions/{id}/references": { "get": references_op() }
+            "/submissions/{id}/references": { "get": references_op() },
+            "/timesheets": { "get": op("Timesheet approval status per placement and period (quantities only, no rates). Filter with ?period=YYYY-MM-DD (period end).", "timesheets:read", "timesheets") },
+            "/me/timesheets": { "get": op("List your placements and their timesheet periods", "timesheets:write", "job seeker") },
+            "/me/timesheets/{setupId}/{periodEnd}": { "put": op("Save a timesheet draft: {\"days\": [{\"date\", \"quantity\", \"note\"}]}", "timesheets:write", "job seeker") },
+            "/me/timesheets/{setupId}/{periodEnd}/submit": { "post": op("Submit a timesheet for the client's approval", "timesheets:write", "job seeker") }
         }
     })
 }
@@ -216,7 +220,7 @@ pub fn reference_page() -> laravel::http::Response {
     if let Some(paths) = spec["paths"].as_object() {
         for (path, methods) in paths {
             for (method, operation) in methods.as_object().into_iter().flatten() {
-                if ["get", "post", "patch", "delete"].contains(&method.as_str()) {
+                if ["get", "post", "put", "patch", "delete"].contains(&method.as_str()) {
                     rows.push_str(&format!(
                         "<tr><td><code>{}</code></td><td><code>{}</code></td><td>{}</td></tr>",
                         escape(&method.to_uppercase()),

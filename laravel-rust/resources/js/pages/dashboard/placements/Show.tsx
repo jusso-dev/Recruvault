@@ -49,6 +49,8 @@ interface Props {
     requestId: string;
     candidate: string | null;
     candidateLinked: boolean;
+    timesheetsEnabled: boolean;
+    canViewTimesheets: boolean;
     register: { state: AuState; licenceNumber: string; expiresOn: string }[];
     schemes: Scheme[];
     today: string;
@@ -101,6 +103,8 @@ export default function ShowPlacement({
     requestId,
     candidate,
     candidateLinked,
+    timesheetsEnabled,
+    canViewTimesheets,
     register,
     schemes,
     today,
@@ -491,6 +495,26 @@ export default function ShowPlacement({
                                     )}
                                 </>
                             )}
+                        </CardContent>
+                    </Card>
+                )}
+
+                {isContract && canViewTimesheets && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Timesheets</CardTitle>
+                        </CardHeader>
+                        <CardContent className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                            <p className="text-stone-600">
+                                {timesheetsEnabled
+                                    ? 'Timesheets are on. The client approves each period from an emailed link.'
+                                    : candidateLinked
+                                      ? 'Timesheets are off. Turn them on to collect hours and get client approval by email.'
+                                      : 'This candidate applied without a Recruvault account, so they cannot enter timesheets.'}
+                            </p>
+                            <ButtonLink href="/dashboard/timesheets" variant="secondary" size="sm">
+                                {timesheetsEnabled ? 'View timesheets' : 'Set up timesheets'}
+                            </ButtonLink>
                         </CardContent>
                     </Card>
                 )}

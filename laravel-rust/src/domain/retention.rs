@@ -130,6 +130,7 @@ async fn purge_submission_rows(submission_id: Uuid, erasure_id: Uuid) -> laravel
     for referee_link in references::purge_for_submission(submission_id).await? {
         scrub_audit_network_data("link_responder", &referee_link.to_string()).await?;
     }
+    crate::domain::timesheets::purge_for_submission(submission_id).await?;
     let at = now();
     db::query!("UPDATE submissions SET purged_at = {at}, responder_email = NULL WHERE id = {submission_id}")
         .update()

@@ -178,6 +178,30 @@ pub static REGISTRY: &[SystemProcess] = &[
 /// Automation that touches personal information but makes no decision about a person.
 pub static NOT_DECISIONS: &[(&str, &str)] = &[
     (
+        "job:timesheet.approval-request",
+        "Emails the client approver the link for a timesheet the contractor submitted. The approver decides.",
+    ),
+    (
+        "job:timesheet.queried",
+        "Tells the contractor the approver queried their timesheet, with the approver's comment.",
+    ),
+    (
+        "job:timesheet.contractor-reminder",
+        "Reminds a contractor to enter or submit their own timesheet.",
+    ),
+    (
+        "job:timesheet.approver-reminder",
+        "Reminds the client approver that a timesheet is waiting for them.",
+    ),
+    (
+        "schedule:timesheet-contractor-reminders",
+        "Finds timesheet periods due a contractor reminder for the job above.",
+    ),
+    (
+        "schedule:timesheet-approver-reminders",
+        "Finds approvals due a reminder for the job above.",
+    ),
+    (
         "job:references.deliver-link",
         "Emails a referee the secure link for a reference the candidate nominated them for.",
     ),

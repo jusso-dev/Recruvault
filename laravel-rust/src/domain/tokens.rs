@@ -33,6 +33,10 @@ pub fn referee_link_token(access_token_id: Uuid) -> (String, String) {
     token("referee-link", access_token_id)
 }
 
+pub fn timesheet_approval_token(approval_id: Uuid) -> (String, String) {
+    token("timesheet-approval", approval_id)
+}
+
 pub fn app_url(path: &str) -> String {
     format!("{}{path}", laravel::config().app.url.trim_end_matches('/'))
 }

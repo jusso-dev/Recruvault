@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 pub enum TokenPurpose {
     RequestLink,
     RefereeLink,
+    TimesheetApproval,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]

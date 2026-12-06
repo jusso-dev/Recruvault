@@ -19,6 +19,7 @@ pub mod review;
 pub mod rfq;
 pub mod signals;
 pub mod talent_pool;
+pub mod timesheets;
 pub mod tokens;
 pub mod triage;
 pub mod wallet;

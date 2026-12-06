@@ -17,6 +17,10 @@ use crate::http::handlers::{
 use crate::http::handlers::{must_haves, submission_signals};
 use crate::http::handlers::{referee_links, referees, reference_requests, reference_templates};
 use crate::http::handlers::{representation_consents, role_representation};
+use crate::http::handlers::{
+    timesheet_approvals, timesheet_board, timesheet_exports, timesheet_reminders, timesheet_revisions,
+    timesheet_setups, timesheet_submissions, timesheets,
+};
 
 pub fn routes(route: &mut Router) {
     route.get("/", landing::show);
@@ -52,6 +56,8 @@ pub fn routes(route: &mut Router) {
     route.get("/ref/{token}/respond", referee_links::respond);
     route.post("/ref/{token}/respond", referee_links::submit);
     route.post("/ref/{token}/decline", referee_links::decline);
+    route.get("/t/{token}", timesheet_approvals::show);
+    route.post("/t/{token}", timesheet_approvals::update);
 
     route.get("/setup", organisations::setup_page);
     route.get("/documents/{id}/view", documents::show);
@@ -239,6 +245,15 @@ pub fn routes(route: &mut Router) {
         route.get("/applications/{id}/referees", referees::index);
         route.post("/applications/{id}/referees", referees::store);
         route.delete("/referees/{id}", referees::destroy);
+        route.get("/dashboard/timesheets", timesheet_board::index);
+        route.get("/dashboard/timesheets/export", timesheet_exports::show);
+        route.post("/dashboard/timesheets/reminders", timesheet_reminders::store);
+        route.put("/dashboard/submissions/{id}/timesheet-setup", timesheet_setups::update);
+        route.get("/timesheets", timesheets::index);
+        route.get("/timesheets/{setup}", timesheets::show);
+        route.put("/timesheets/{setup}/{period}", timesheets::update);
+        route.post("/timesheets/{setup}/{period}/submission", timesheet_submissions::store);
+        route.post("/timesheets/{setup}/{period}/revisions", timesheet_revisions::store);
     });
 
     route
