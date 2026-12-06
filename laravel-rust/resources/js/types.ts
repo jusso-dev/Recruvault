@@ -19,6 +19,6 @@ export interface SharedProps {
 declare module '@inertiajs/core' {
     interface InertiaConfig {
         sharedPageProps: SharedProps;
-        flashDataType: { toast?: string; error?: string };
+        flashDataType: { toast?: string; error?: string; apiKey?: string; backupKey?: string };
     }
 }

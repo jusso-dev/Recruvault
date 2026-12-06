@@ -130,3 +130,60 @@ async fn a_recruiter_creates_a_role_and_sends_a_link(app: Application) -> larave
     assert_eq!(revoked, Some(true));
     Ok(())
 }
+
+#[laravel::test(app = app_with_bootstrap_token)]
+async fn owners_reach_settings_audit_alerts_and_integrations(app: Application) -> laravel::Result<()> {
+    let (owner, unlocked) = unlocked_owner(&app).await?;
+    let visit = async |path: &str, component: &str| {
+        app.get(path)
+            .acting_as(&owner)
+            .with_cookies_from(&unlocked)
+            .await
+            .assert_inertia()
+            .component(component);
+    };
+
+    visit("/dashboard/settings", "dashboard/Settings").await;
+    visit("/dashboard/audit", "dashboard/Audit").await;
+    visit("/dashboard/job-alerts", "dashboard/JobAlerts").await;
+    visit("/dashboard/integrations", "Integrations").await;
+
+    app.get("/dashboard/audit")
+        .acting_as(&owner)
+        .with_cookies_from(&unlocked)
+        .await
+        .assert_inertia()
+        .equals("integrity.ok", true);
+
+    app.put("/dashboard/job-alerts")
+        .acting_as(&owner)
+        .with_cookies_from(&unlocked)
+        .form(&[("enabled", "on"), ("minimum_match_score", "75")])
+        .await
+        .assert_redirect();
+    let score: Option<i32> = laravel::db::query!("SELECT minimum_match_score FROM recruiter_match_settings")
+        .scalar()
+        .await?;
+    assert_eq!(score, Some(75));
+
+    app.get("/api/v1/docs")
+        .await
+        .assert_ok()
+        .assert_header("x-frame-options", "DENY");
+    Ok(())
+}
+
+#[laravel::test(app = app_with_bootstrap_token)]
+async fn a_refused_form_action_returns_with_its_reason(app: Application) -> laravel::Result<()> {
+    let (owner, unlocked) = unlocked_owner(&app).await?;
+    let missing = laravel::str::uuid();
+    app.delete(&format!("/dashboard/links/{missing}"))
+        .acting_as(&owner)
+        .with_cookies_from(&unlocked)
+        .header("X-Inertia", "true")
+        .header("Referer", "http://localhost:8000/dashboard")
+        .await
+        .assert_status(303)
+        .assert_session_has("action_error", "Link not found.");
+    Ok(())
+}

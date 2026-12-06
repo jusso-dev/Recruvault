@@ -1,9 +1,11 @@
 use laravel::auth::{Auth, Authenticated};
+use laravel::db;
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::str::Uuid;
+use laravel::time::Timestamp;
 use serde::Deserialize;
 
 use crate::access::guards::{self, Denied};
@@ -326,4 +328,90 @@ pub async fn verify_domain(Authenticated(user): Authenticated<User>) -> laravel:
         inertia::flash("error", "DNS records are not in place yet. Add them and retry.")?;
     }
     Ok(Redirect::back())
+}
+
+// --- Settings page ------------------------------------------------------------------------
+
+pub async fn settings_page(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
+    let (ctx, _) = guards::require_unlocked_org(Some(&user), Some(Permission::UsersManage)).await?;
+    let org = crate::models::Organisation::find(ctx.org_id)
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
+
+    // An unverified custom domain shows the DNS records Resend wants, so the admin can copy them.
+    let dns = match (&org.sending_domain_verified_at, &org.resend_domain_id) {
+        (None, Some(id)) if org.sending_domain.is_some() && crate::mail::resend_domains::enabled() => {
+            crate::mail::resend_domains::records(id)
+                .await
+                .map(|(_, records)| records)
+                .unwrap_or_default()
+        }
+        _ => Vec::new(),
+    };
+
+    let org_id = ctx.org_id;
+    let members = db::query!(
+        "SELECT m.id, m.role, u.name, u.email FROM memberships m JOIN \"user\" u ON u.id = m.user_id WHERE m.org_id = {org_id} ORDER BY u.name"
+    )
+    .select()
+    .await?
+    .iter()
+    .map(|r| {
+        Ok(serde_json::json!({
+            "id": r.try_get::<Uuid>("id")?, "role": r.try_get::<String>("role")?,
+            "name": r.try_get::<String>("name")?, "email": r.try_get::<String>("email")?,
+        }))
+    })
+    .collect::<laravel::Result<Vec<_>>>()?;
+
+    let now: Timestamp = laravel::now().into();
+    let invitations = db::query!(
+        "SELECT id, email, role, expires_at FROM org_invitations
+         WHERE org_id = {org_id} AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > {now} ORDER BY created_at DESC"
+    )
+    .select()
+    .await?
+    .iter()
+    .map(|r| {
+        Ok(serde_json::json!({
+            "id": r.try_get::<Uuid>("id")?, "email": r.try_get::<String>("email")?,
+            "role": r.try_get::<String>("role")?, "expiresAt": r.try_get::<Timestamp>("expires_at")?,
+        }))
+    })
+    .collect::<laravel::Result<Vec<_>>>()?;
+
+    let manages_backups =
+        ctx.role == OrgRole::Owner && organisations::platform_organisation_id().await? == Some(ctx.org_id);
+    let backup = if manages_backups {
+        Some(serde_json::json!({
+            "config": crate::backups::public_config().await?,
+            "runs": crate::backups::recent_runs(10).await?,
+        }))
+    } else {
+        None
+    };
+    let keys = if ctx.can(Permission::ApiManage) {
+        crate::api::keys::list(crate::api::keys::Owner::Organisation, ctx.org_id, &ctx.user_id).await?
+    } else {
+        Vec::new()
+    };
+
+    Ok(inertia::render(
+        "dashboard/Settings",
+        props! {
+            shell => crate::http::shell::org(&ctx),
+            org => serde_json::json!({
+                "name": org.name, "retentionDays": org.retention_days, "purgeOnClose": org.purge_on_close,
+                "senderName": org.branding.get("senderName"), "sendingDomain": org.sending_domain,
+                "sendingDomainVerifiedAt": org.sending_domain_verified_at,
+            }),
+            dns => dns,
+            members => members,
+            invitations => invitations,
+            assignableRoles => crate::access::rbac::ASSIGNABLE_ROLES,
+            backup => backup,
+            canManageApi => ctx.can(Permission::ApiManage),
+            keys => keys,
+        },
+    ))
 }

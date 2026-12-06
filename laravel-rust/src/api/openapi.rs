@@ -50,3 +50,53 @@ pub fn document() -> Value {
         }
     })
 }
+
+fn escape(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// A same-origin, script-free reference page built from the spec, so it can run under a strict
+/// policy and can't be framed.
+pub fn reference_page() -> laravel::http::Response {
+    use laravel::prelude::IntoResponse;
+
+    let spec = document();
+    let title = escape(spec["info"]["title"].as_str().unwrap_or("Recruvault API"));
+    let description = escape(spec["info"]["description"].as_str().unwrap_or_default());
+    let mut rows = String::new();
+    if let Some(paths) = spec["paths"].as_object() {
+        for (path, methods) in paths {
+            for (method, operation) in methods.as_object().into_iter().flatten() {
+                if ["get", "post", "patch", "delete"].contains(&method.as_str()) {
+                    rows.push_str(&format!(
+                        "<tr><td><code>{}</code></td><td><code>{}</code></td><td>{}</td></tr>",
+                        escape(&method.to_uppercase()),
+                        escape(path),
+                        escape(operation["summary"].as_str().unwrap_or_default()),
+                    ));
+                }
+            }
+        }
+    }
+    let html = format!(
+        "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n  <title>{title}</title>\n</head>\n<body>\n  <h1>{title}</h1>\n  <p>{description}</p>\n  <p>Machine-readable spec: <a href=\"/api/v1/openapi.json\">openapi.json</a></p>\n  <table>\n    <thead><tr><th>Method</th><th>Path</th><th>Summary</th></tr></thead>\n    <tbody>{rows}</tbody>\n  </table>\n</body>\n</html>"
+    );
+    let mut response = html.into_response();
+    let headers = response.headers_mut();
+    for (name, value) in [
+        ("content-type", "text/html; charset=utf-8"),
+        ("cache-control", "no-store"),
+        ("x-frame-options", "DENY"),
+        (
+            "content-security-policy",
+            "default-src 'none'; style-src 'none'; script-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        ),
+    ] {
+        headers.insert(name, value.parse().expect("static header"));
+    }
+    response
+}

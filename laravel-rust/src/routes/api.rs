@@ -10,6 +10,7 @@ pub fn routes(route: &mut Router) {
 
     route.prefix("/v1").group(|route| {
         route.get("/openapi.json", async || Json(crate::api::openapi::document()));
+        route.get("/docs", async || crate::api::openapi::reference_page());
         route.get("/me/key", api_v1::my_key);
         route.get("/me/profile", api_v1::show_profile);
         route.patch("/me/profile", api_v1::update_profile);

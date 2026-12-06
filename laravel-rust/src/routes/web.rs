@@ -3,8 +3,9 @@ use laravel::http::middleware::{PreventRequestForgery, Throttle, ValidateSignatu
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    api_keys, backups, dashboard, documents, exports, landing, links, magic_links, organisations, passkeys, passwords,
-    registrations, roles, sessions, submissions, vault, verification, wallet,
+    api_keys, audit_trail, backups, dashboard, documents, exports, integrations, job_alerts, landing, links,
+    magic_links, organisations, passkeys, passwords, registrations, roles, sessions, submissions, vault, verification,
+    wallet,
 };
 
 pub fn routes(route: &mut Router) {
@@ -80,6 +81,12 @@ pub fn routes(route: &mut Router) {
         route.delete("/dashboard/submissions/{id}", submissions::destroy);
         route.post("/dashboard/submissions/{id}/shares", submissions::share);
         route.delete("/dashboard/submissions/{id}/shares/{user}", submissions::unshare);
+        route.get("/dashboard/settings", organisations::settings_page);
+        route.get("/dashboard/audit", audit_trail::index);
+        route.get("/dashboard/job-alerts", job_alerts::index);
+        route.get("/dashboard/integrations", integrations::org);
+        route.get("/integrations", integrations::seeker);
+        route.put("/dashboard/job-alerts", job_alerts::update);
         route.post("/dashboard/settings/invitations", organisations::invite);
         route.delete("/dashboard/settings/invitations/{id}", organisations::revoke_invitation);
         route.patch("/dashboard/settings/members/{id}", organisations::update_member);
