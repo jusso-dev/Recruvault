@@ -187,3 +187,23 @@ async fn a_refused_form_action_returns_with_its_reason(app: Application) -> lara
         .assert_session_has("action_error", "Link not found.");
     Ok(())
 }
+
+#[laravel::test(app = app_with_bootstrap_token)]
+async fn a_rule_the_domain_enforces_comes_back_as_a_toast(app: Application) -> laravel::Result<()> {
+    let (owner, unlocked) = unlocked_owner(&app).await?;
+    app.post("/dashboard/requests")
+        .acting_as(&owner)
+        .with_cookies_from(&unlocked)
+        .header("X-Inertia", "true")
+        .header("Referer", "http://localhost:8000/dashboard/requests/new")
+        .form([
+            ("title", "Bad pay"),
+            ("fields[]", "resume"),
+            ("salary_min", "5"),
+            ("salary_max", "1"),
+        ])
+        .await
+        .assert_status(303)
+        .assert_session_has("action_error", "Invalid salary or rate range.");
+    Ok(())
+}

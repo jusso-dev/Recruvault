@@ -233,3 +233,20 @@ async fn password_reset_links_use_the_house_email(app: Application) -> laravel::
     mail.assert_sent_times::<app::mail::Email>(1);
     Ok(())
 }
+
+#[laravel::test]
+async fn signing_in_returns_to_the_page_that_asked_for_it(app: Application) -> laravel::Result<()> {
+    create!(User::factory() { email: "back@example.com", password: "Correct-horse-9" }).await?;
+    app.post("/sign-in")
+        .with_session(serde_json::json!({ "url.intended": "http://localhost:8000/verify-email/abc/def?expires=1" }))
+        .form([("email", "back@example.com"), ("password", "Correct-horse-9")])
+        .await
+        .assert_redirect_to("/verify-email/abc/def?expires=1");
+    // Another origin is never followed.
+    app.post("/sign-in")
+        .with_session(serde_json::json!({ "url.intended": "https://evil.example/steal" }))
+        .form([("email", "back@example.com"), ("password", "Correct-horse-9")])
+        .await
+        .assert_redirect_to("/overview");
+    Ok(())
+}

@@ -52,7 +52,13 @@ pub async fn store(auth: Auth<User>, session: Session, form: ValidRequest<SignIn
     rate_limit::clear(&key).await?;
     crate::http::handlers::vault::mark_signed_in(&session);
 
-    Ok(Redirect::to(destination(&user, form.next.as_deref())))
+    // An explicit `next` wins; otherwise the page a guard sent them away from, such as an
+    // emailed verification link opened while signed out.
+    let intended = session
+        .pull::<String>("url.intended")
+        .and_then(|url| same_origin_path(&url));
+    let next = form.next.as_deref().or(intended.as_deref());
+    Ok(Redirect::to(destination(&user, next)))
 }
 
 pub async fn destroy(auth: Auth<User>, session: Session) -> laravel::Result<Redirect> {
@@ -60,6 +66,22 @@ pub async fn destroy(auth: Auth<User>, session: Session) -> laravel::Result<Redi
     auth.logout().await?;
 
     Ok(Redirect::to("/"))
+}
+
+/// Laravel stores the intended page as an absolute URL; keep its path only when it's ours.
+fn same_origin_path(url: &str) -> Option<String> {
+    if url.starts_with('/') {
+        return Some(url.to_owned());
+    }
+    let parsed = url::Url::parse(url).ok()?;
+    let ours = url::Url::parse(&laravel::config().app.url).ok()?;
+    if parsed.origin() != ours.origin() {
+        return None;
+    }
+    Some(match parsed.query() {
+        Some(query) => format!("{}?{query}", parsed.path()),
+        None => parsed.path().to_owned(),
+    })
 }
 
 /// Where a user lands after signing in: a safe `next` path, else their workspace.

@@ -223,8 +223,14 @@ pub async fn show(
             access.viewer,
             crate::audit::iso_now()
         );
-        let stamped =
-            watermark::stamp(&bytes, &label).map_err(|e| laravel::Error::msg(format!("Watermarking failed: {e}")))?;
+        // A file the watermarker can't parse is never served unmarked: view-only stays view-only.
+        let Ok(stamped) = watermark::stamp(&bytes, &label) else {
+            tracing::warn!(document_id = %doc.id, "view-only PDF could not be watermarked");
+            return Ok(error(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "This PDF can't be shown in the browser. Ask for download access.",
+            ));
+        };
         return Ok(file_response(
             stamped,
             "application/pdf",

@@ -162,7 +162,10 @@ pub async fn read(doc: StoredDocument<'_>, options: ReadOptions) -> Result<(Vec<
     let stored = match storage::get(doc.storage_key).await {
         Ok(bytes) => bytes,
         Err(error) if storage::is_missing(&error) => return Err(AccessError::Missing),
-        Err(_) => return Err(AccessError::Integrity),
+        Err(error) => {
+            tracing::error!(document_id = %doc.id, %error, "document object could not be read");
+            return Err(AccessError::Integrity);
+        }
     };
 
     // A legacy plaintext object, readable until the migration moves it...
@@ -194,12 +197,16 @@ pub async fn read(doc: StoredDocument<'_>, options: ReadOptions) -> Result<(Vec<
         } else if message.contains("Vault is locked") {
             AccessError::Locked
         } else {
+            tracing::error!(document_id = %doc.id, %error, "document key could not be opened");
             AccessError::Integrity
         }
     })?;
 
     let aad = aad(doc.owner_type, doc.owner_id, doc.id, doc.kind, doc.envelope_version);
-    let bytes = vault::decrypt_document_bytes(&dek, &stored, &aad).map_err(|_| AccessError::Integrity)?;
+    let bytes = vault::decrypt_document_bytes(&dek, &stored, &aad).map_err(|_| {
+        tracing::error!(document_id = %doc.id, "document ciphertext failed authentication");
+        AccessError::Integrity
+    })?;
     let content_type = doc.original_content_type.unwrap_or(doc.content_type).to_owned();
 
     Ok((bytes, content_type))

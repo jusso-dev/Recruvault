@@ -7,15 +7,32 @@ use crate::http::handlers::sessions::destination;
 use crate::models::User;
 
 /// The page a guest was heading for before signing in, or the user's workspace.
-fn intended(session: &Session, user: &User) -> Redirect {
+async fn intended(session: &Session, user: &User) -> laravel::Result<Redirect> {
     let next: Option<String> = session.pull("url.intended");
-    Redirect::to(destination(user, next.as_deref()))
+    // A link opened in a fresh browser leaves the link itself as the intended page, so the
+    // sign-up's destination is lost. Before the install is claimed, a new account with no career
+    // record is the first owner finishing setup...
+    let next = next.filter(|path| !path.contains("/verify-email/"));
+    if next.is_none() && !crate::domain::organisations::is_bootstrapped().await? {
+        let user_id = &user.id;
+        let has_record = laravel::db::query!("SELECT 1 FROM candidate_accounts WHERE user_id = {user_id}")
+            .select_one()
+            .await?
+            .is_some();
+        if !has_record && !user.is_org() {
+            return Ok(Redirect::to("/setup"));
+        }
+    }
+    Ok(Redirect::to(destination(user, next.as_deref())))
 }
 
 #[laravel::auth::page(verification_notice)]
 pub async fn notice(Authenticated(user): Authenticated<User>, session: Session) -> Response {
     if user.has_verified_email() {
-        return intended(&session, &user).into_response();
+        return intended(&session, &user)
+            .await
+            .map(IntoResponse::into_response)
+            .unwrap_or_else(IntoResponse::into_response);
     }
 
     inertia::render("auth/VerifyEmail", props! { email => &user.email }).into_response()
@@ -27,7 +44,7 @@ pub async fn store(
     verification: EmailVerification<User>,
 ) -> laravel::Result<Redirect> {
     if user.has_verified_email() {
-        return Ok(intended(&session, &user));
+        return intended(&session, &user).await;
     }
 
     crate::mail::send_verification(&verification, &user).await?;
@@ -39,7 +56,9 @@ pub async fn store(
 #[laravel::auth::page(verify_email)]
 pub async fn verify(session: Session, verification: EmailVerification<User>) -> laravel::Result<Redirect> {
     match verification.verify().await {
-        Ok(user) => Ok(intended(&session, &user).with("status", "Your email is verified.")),
+        Ok(user) => Ok(intended(&session, &user)
+            .await?
+            .with("status", "Your email is verified.")),
         Err(error) if error.is::<InvalidSignature>() || error.is::<InvalidVerificationLink>() => {
             Ok(Redirect::to("/verify-email").with(
                 "status",

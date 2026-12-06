@@ -36,8 +36,9 @@ export async function waitForEmail(to: string, subject: string | RegExp, after =
     throw new Error(`No test email arrived for ${to} with subject ${String(subject)}.`);
 }
 
+/** The toast, found by its dismiss button so inline status text never matches. */
 export function toast(page: Page) {
-    return page.getByRole('status').or(page.getByRole('alert')).first();
+    return page.getByRole('button', { name: 'Dismiss notification' }).locator('..');
 }
 
 /** Generates a key in the browser, confirms it, and returns it for later unlocks. */

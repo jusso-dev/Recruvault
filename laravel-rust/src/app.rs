@@ -49,12 +49,13 @@ pub fn configure() -> ApplicationBuilder {
                 denied.redirect_for(path).map(laravel::prelude::Redirect::to)
             });
             // A rejected form action returns to its page with the reason as a toast, as the
-            // TypeScript server actions did. Validation errors (422) keep Inertia's field errors.
+            // TypeScript server actions did. Field validation errors keep Inertia's own handling.
             errors.respond(|response, error, request| {
                 let status = response.status().as_u16();
                 let inertia_form =
                     request.header("X-Inertia").is_some() && request.method() != laravel::http::Method::GET;
-                if !inertia_form || !(400..500).contains(&status) || status == 422 {
+                let field_errors = error.is::<laravel::validation::InvalidInput>();
+                if !inertia_form || !(400..500).contains(&status) || field_errors {
                     return response;
                 }
                 let message = if status == 419 {
