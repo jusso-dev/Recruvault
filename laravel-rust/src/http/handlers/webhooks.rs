@@ -130,4 +130,23 @@ mod tests {
             1_700_000_100
         ));
     }
+
+    #[test]
+    fn accepts_secret_without_whsec_prefix() {
+        let secret = STANDARD.encode(b"secret-key-bytes");
+        let (id, ts, body) = ("msg_1", "1700000000", br#"{"type":"email.bounced"}"#);
+        let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(b"secret-key-bytes").unwrap();
+        mac.update(format!("{id}.{ts}.").as_bytes());
+        mac.update(body);
+        let sig = format!("v1,{}", STANDARD.encode(mac.finalize().into_bytes()));
+
+        assert!(verify_svix(
+            Some(&secret),
+            Some(id),
+            Some(ts),
+            Some(&sig),
+            body,
+            1_700_000_100
+        ));
+    }
 }
