@@ -2,9 +2,11 @@ import { Link } from '@inertiajs/react';
 import { ArrowUpRight, ChevronRight, CircleAlert, FilePlus2, Inbox } from 'lucide-react';
 
 import { AppShell, type Shell } from '@/components/app-shell';
+import { PlacementAlerts } from '@/components/placement-alerts';
 import { DistributionChart, MetricLedger, TrendChart, type DistributionItem } from '@/components/dashboard-visuals';
 import { Badge, ButtonLink, Card, CardContent, statusBadgeVariant } from '@/components/ui';
 import { applicationStatusLabel } from '@/lib/application-status';
+import type { PlacementAlerts as PlacementAlertsData } from '@/lib/placements';
 
 const DOT: Record<string, string> = {
     green: 'bg-emerald-500',
@@ -39,6 +41,7 @@ interface Props {
     orgName: string;
     canCreate: boolean;
     canAudit: boolean;
+    placementAlerts: PlacementAlertsData;
     showShared: boolean;
     roles: Role[];
     shared: Shared[];
@@ -59,6 +62,7 @@ export default function DashboardIndex({
     orgName,
     canCreate,
     canAudit,
+    placementAlerts,
     showShared,
     roles,
     shared,
@@ -98,6 +102,8 @@ export default function DashboardIndex({
                         </ButtonLink>
                     )}
                 </header>
+
+                <PlacementAlerts alerts={placementAlerts} />
 
                 <MetricLedger
                     items={[

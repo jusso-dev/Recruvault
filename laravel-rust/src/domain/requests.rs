@@ -366,6 +366,9 @@ pub async fn set_submission_status(ctx: &OrgContext, submission_id: Uuid, status
     db::query!("UPDATE submissions SET status = {status}, updated_at = {now} WHERE id = {submission_id}")
         .update()
         .await?;
+    if status == "placed" {
+        crate::domain::placements::open_for_submission(ctx, request.org_id, submission_id).await?;
+    }
 
     audit::record(
         Entry::new(

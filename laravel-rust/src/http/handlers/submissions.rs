@@ -71,6 +71,14 @@ pub async fn show(
     )
     .await?;
 
+    let placement_id: Option<Uuid> = if crate::domain::placements::can_view_placements(&ctx) {
+        db::query!("SELECT id FROM placements WHERE submission_id = {id} AND org_id = {org}")
+            .scalar()
+            .await?
+    } else {
+        None
+    };
+
     let submission = &review.submission;
     Ok(inertia::render(
         "dashboard/submissions/Show",
@@ -88,6 +96,7 @@ pub async fn show(
             shares => shares,
             canSetStatus => ctx.can(Permission::SubmissionsViewOwn),
             canDelete => ctx.can(Permission::DeletionAction),
+            placementId => placement_id,
         },
     ))
 }

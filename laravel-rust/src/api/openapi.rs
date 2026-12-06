@@ -46,7 +46,11 @@ pub fn document() -> Value {
             "/reports/recruiter": { "get": op("Recruiter pipeline report", "reports:read", "reports") },
             "/me/profile": { "get": op("Read the discovery profile", "profile:read", "job seeker"), "patch": op("Update the discovery profile", "profile:write", "job seeker") },
             "/me/applications": { "get": op("List your applications", "applications:read", "job seeker") },
-            "/me/documents": { "get": op("List career-document metadata", "documents:read", "job seeker") }
+            "/me/documents": { "get": op("List career-document metadata", "documents:read", "job seeker") },
+            "/placements": { "get": op("List placement compliance records (amounts in cents, percentages in basis points)", "placements:read", "placements") },
+            "/placements/{id}": { "get": op("Read a placement record and its margin schedule", "placements:read", "placements"), "patch": op("Update a placement record", "placements:write", "placements") },
+            "/placements/{id}/margin-steps": { "post": op("Schedule a margin step-down", "placements:write", "placements") },
+            "/margin-steps/{id}": { "patch": op("Confirm a margin step was applied", "placements:write", "placements") }
         }
     })
 }

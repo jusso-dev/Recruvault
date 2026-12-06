@@ -332,6 +332,7 @@ pub async fn roles(Authenticated(user): Authenticated<User>, Query(query): Query
     let minimum: i64 = query.min_salary.as_deref().and_then(|s| s.parse().ok()).unwrap_or(0);
     let sort = query.sort.clone().unwrap_or_else(|| "recent".into());
 
+    let rate_summaries = crate::domain::placements::contractor_summaries(account).await?;
     let mut locations: Vec<String> = Vec::new();
     let mut roles: Vec<Value> = Vec::new();
     for r in &rows {
@@ -382,6 +383,7 @@ pub async fn roles(Authenticated(user): Authenticated<User>, Query(query): Query
             "expiresAt": r.try_get::<Option<Timestamp>>("expires_at")?, "createdAt": r.try_get::<Timestamp>("created_at")?,
             "saved": is_saved,
             "response": response.map(|s| json!({ "id": s.try_get::<Uuid>("id").ok(), "status": s.try_get::<String>("status").ok() })),
+            "rateSummary": response.and_then(|s| s.try_get::<Uuid>("id").ok()).and_then(|id| rate_summaries.get(&id)),
             "matchScore": matched.iter().find(|m| m.try_get::<Uuid>("request_id").ok() == Some(id)).and_then(|m| m.try_get::<i32>("match_score").ok()),
         }));
     }

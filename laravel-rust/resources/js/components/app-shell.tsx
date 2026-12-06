@@ -6,6 +6,7 @@ import {
     ClipboardList,
     FileClock,
     Files,
+    Handshake,
     LayoutDashboard,
     BellRing,
     Settings2,
@@ -25,7 +26,8 @@ export type AppNavIcon =
     | 'wallet'
     | 'roles'
     | 'integrations'
-    | 'alerts';
+    | 'alerts'
+    | 'placements';
 
 export interface AppNavItem {
     href: string;
@@ -44,6 +46,7 @@ const ICONS: Record<AppNavIcon, LucideIcon> = {
     roles: BriefcaseBusiness,
     integrations: Braces,
     alerts: BellRing,
+    placements: Handshake,
 };
 
 function initials(name: string) {

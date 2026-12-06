@@ -7,6 +7,9 @@ use crate::http::handlers::{
     magic_links, organisations, passkeys, passwords, registrations, roles, seeker, sessions, submissions, vault,
     verification, wallet,
 };
+use crate::http::handlers::{
+    labour_hire_licences, placement_exports, placement_margin_steps, placement_shares, placements,
+};
 
 pub fn routes(route: &mut Router) {
     route.get("/", landing::show);
@@ -135,6 +138,17 @@ pub fn routes(route: &mut Router) {
         route.post("/vault/rotate", vault::rotate);
         route.post("/vault/rotate/cancel", vault::cancel_rotation);
         route.post("/vault/legacy-migration", vault::migrate_legacy);
+
+        route.get("/dashboard/placements", placements::index);
+        route.get("/dashboard/placements/export", placement_exports::show);
+        route.get("/dashboard/placements/{id}", placements::show);
+        route.patch("/dashboard/placements/{id}", placements::update);
+        route.post("/dashboard/placements/{id}/margin-steps", placement_margin_steps::store);
+        route.patch("/dashboard/margin-steps/{id}", placement_margin_steps::update);
+        route.delete("/dashboard/margin-steps/{id}", placement_margin_steps::destroy);
+        route.post("/dashboard/placements/{id}/share", placement_shares::store);
+        route.post("/dashboard/labour-hire-licences", labour_hire_licences::store);
+        route.delete("/dashboard/labour-hire-licences/{id}", labour_hire_licences::destroy);
     });
 
     route

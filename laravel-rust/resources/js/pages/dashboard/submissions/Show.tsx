@@ -1,6 +1,16 @@
 import { ActionForm } from '@/components/action-form';
 import { AppShell, type Shell } from '@/components/app-shell';
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Select, statusBadgeVariant } from '@/components/ui';
+import {
+    Badge,
+    Button,
+    ButtonLink,
+    Card,
+    CardContent,
+    CardHeader,
+    CardTitle,
+    Select,
+    statusBadgeVariant,
+} from '@/components/ui';
 import { applicationStatusLabel } from '@/lib/application-status';
 
 interface Props {
@@ -20,6 +30,7 @@ interface Props {
     shares: { userId: string; name: string; email: string; createdAt: string }[];
     canSetStatus: boolean;
     canDelete: boolean;
+    placementId: string | null;
 }
 
 export default function ShowSubmission({
@@ -32,6 +43,7 @@ export default function ShowSubmission({
     shares,
     canSetStatus,
     canDelete,
+    placementId,
 }: Props) {
     return (
         <AppShell title={`Submission: ${roleTitle}`} shell={shell}>
@@ -48,6 +60,17 @@ export default function ShowSubmission({
                         {applicationStatusLabel(submission.status)}
                     </Badge>
                 </div>
+
+                {placementId && (
+                    <Card>
+                        <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4 text-sm">
+                            <span>This application is placed. Record the engagement, licence and rates.</span>
+                            <ButtonLink href={`/dashboard/placements/${placementId}`} variant="secondary" size="sm">
+                                Open placement record
+                            </ButtonLink>
+                        </CardContent>
+                    </Card>
+                )}
 
                 {submission.purgedAt ? (
                     <Card>

@@ -3,6 +3,7 @@ pub mod job_alerts;
 pub mod links;
 pub mod matching;
 pub mod organisations;
+pub mod placements;
 pub mod reports;
 pub mod requests;
 pub mod responses;
