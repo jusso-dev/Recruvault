@@ -14,8 +14,9 @@ use crate::documents::scan;
 use crate::documents::storage::Scope;
 use crate::domain::fields::{UPLOAD_MAX_BYTES, allowed_types_for_field};
 use crate::domain::representation::{self, Candidate};
+use crate::domain::signals;
 use crate::http::RequestMeta;
-use crate::jobs::NotifySubmissionReceived;
+use crate::jobs::{ComputeSubmissionSignals, NotifySubmissionReceived};
 use crate::mail::{self, OrgSender};
 use crate::models::{AccessToken, ActorType, FieldType, JobRequest, Organisation, RequestField, RequestStatus};
 
@@ -204,6 +205,22 @@ pub async fn submit(
         .ok_or_else(|| reject("This organisation has not finished encryption setup."))?;
     let meta = RequestMeta::current();
 
+    // Keyed fingerprints for integrity signals, taken while the plaintext is in hand...
+    let resume_field = fields.iter().find(|f| f.name == "resume").map(|f| f.id);
+    let prints = signals::fingerprints(
+        request.org_id,
+        signals::Identity {
+            candidate_account_id,
+            link_email: &token.recipient_email,
+            link_phone: token.recipient_phone.as_deref(),
+            resume: uploads
+                .iter()
+                .find(|u| Some(u.field_id) == resume_field)
+                .map(|u| u.bytes.as_slice()),
+        },
+    )
+    .await?;
+
     let mut stored: Vec<(String, Uuid)> = Vec::new();
     let mut documents = Vec::new();
     let committed = async {
@@ -315,6 +332,8 @@ pub async fn submit(
             }
             db::query!("UPDATE deliveries SET status = 'submitted', updated_at = {at} WHERE access_token_id = {token_id}").update().await?;
             NotifySubmissionReceived { submission_id }.dispatch().await?;
+            signals::store_fingerprints(submission_id, org_id, &prints).await?;
+            ComputeSubmissionSignals { submission_id }.dispatch().await?;
 
             Ok(Some((submission_id, granted)))
         })

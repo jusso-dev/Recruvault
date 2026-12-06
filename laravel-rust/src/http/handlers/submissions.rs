@@ -14,6 +14,7 @@ use crate::crypto::keys::KeyMaterial;
 use crate::domain::retention;
 use crate::domain::review::load_for_review;
 use crate::domain::{clearance, requests};
+use crate::domain::{signals, triage};
 use crate::http::{RequestMeta, shell};
 use crate::models::{ActorType, User};
 
@@ -22,6 +23,7 @@ pub async fn show(
     Params((_role, id)): Params<(Uuid, Uuid)>,
 ) -> laravel::Result<Page> {
     let (ctx, vault) = guards::require_unlocked_org(Some(&user), None).await?;
+    let vault_crk = vault.crk.clone();
     let review = load_for_review(&ctx, id, vault.crk.clone()).await?;
     let clearance = clearance::for_submission(id, &review.request, &ctx.org_name, &KeyMaterial::crk(vault.crk)).await?;
     let org = ctx.org_id;
@@ -73,6 +75,12 @@ pub async fn show(
     )
     .await?;
 
+    let signals = signals::for_submission(&ctx, id).await?;
+    let triage = if review.submission.purged_at.is_none() {
+        triage::evaluate(&review.request, &[id], &vault_crk).await?.remove(&id)
+    } else {
+        None
+    };
     let representation = crate::domain::representation::status_for(&review.submission, &review.request).await?;
     let placement_id: Option<Uuid> = if crate::domain::placements::can_view_placements(&ctx) {
         db::query!("SELECT id FROM placements WHERE submission_id = {id} AND org_id = {org}")
@@ -103,6 +111,9 @@ pub async fn show(
             clearance => clearance,
             canAttest => crate::access::rbac::can_attest_clearance(ctx.role),
             placementId => placement_id,
+            signals => signals,
+            triage => triage,
+            canReviewSignals => ctx.can(Permission::SubmissionsViewOwn),
         },
     ))
 }

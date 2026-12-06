@@ -14,6 +14,7 @@ use crate::http::handlers::{representation_consents, role_representation};
 use crate::http::handlers::{
     labour_hire_licences, placement_exports, placement_margin_steps, placement_shares, placements,
 };
+use crate::http::handlers::{must_haves, submission_signals};
 
 pub fn routes(route: &mut Router) {
     route.get("/", landing::show);
@@ -211,6 +212,11 @@ pub fn routes(route: &mut Router) {
         route.post("/dashboard/placements/{id}/share", placement_shares::store);
         route.post("/dashboard/labour-hire-licences", labour_hire_licences::store);
         route.delete("/dashboard/labour-hire-licences/{id}", labour_hire_licences::destroy);
+        route.put("/dashboard/requests/{id}/must-haves", must_haves::update);
+        route.patch(
+            "/dashboard/submissions/{id}/signals/{signal}",
+            submission_signals::update,
+        );
     });
 
     route

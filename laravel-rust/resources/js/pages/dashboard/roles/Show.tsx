@@ -19,6 +19,7 @@ import {
 } from '@/components/ui';
 import { applicationStatusLabel } from '@/lib/application-status';
 import { formatSalaryRange, roleMetadataLabel } from '@/lib/role-metadata';
+import { TriageCriteria, TriageTabs, type Triage, type TriageFilter } from '@/components/triage';
 
 interface Props {
     shell: Shell;
@@ -37,13 +38,15 @@ interface Props {
         opportunityRef: string | null;
         representationRequired: boolean;
     };
-    fields: { id: string; label: string; sensitive: boolean; required: boolean }[];
+    fields: { id: string; key: string; label: string; sensitive: boolean; required: boolean }[];
     submissions: {
         id: string;
         status: string;
         responderEmail: string | null;
         submittedAt: string | null;
         purged: boolean;
+        triage?: Triage | null;
+        openSignals: number;
     }[];
     deliveries: {
         id: string;
@@ -60,6 +63,10 @@ interface Props {
     apsLevels: string[];
     talentPool: RoleTalentPool | null;
     clearance: ClearanceRequirement;
+    triageFilter: TriageFilter;
+    triageCounts: { all: number; meets: number; missing: number };
+    mustHaves: { minClearance: string | null };
+    clearanceOptions: { code: string; label: string }[];
 }
 
 export default function ShowRole({
@@ -74,6 +81,10 @@ export default function ShowRole({
     apsLevels,
     talentPool,
     clearance,
+    triageFilter,
+    triageCounts,
+    mustHaves,
+    clearanceOptions,
 }: Props) {
     const isRfq = rfq?.isRfq ?? false;
     return (
@@ -353,17 +364,63 @@ export default function ShowRole({
                     </CardContent>
                 </Card>
 
+                {canSend && clearanceOptions.length > 0 && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Must-haves</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                            <p className="text-sm text-stone-600">
+                                Narrow the list to applications that meet the role&apos;s must-haves, from what
+                                applicants declared. It&apos;s a filter for review: nobody is rejected, and every
+                                application stays one click away.
+                            </p>
+                            <ActionForm
+                                action={`/dashboard/requests/${role.id}/must-haves`}
+                                method="put"
+                                className="flex items-end gap-2"
+                            >
+                                <div className="flex-1">
+                                    <Label htmlFor="minClearance">Minimum clearance held</Label>
+                                    <Select
+                                        id="minClearance"
+                                        name="min_clearance"
+                                        defaultValue={mustHaves.minClearance ?? ''}
+                                    >
+                                        <option value="">No minimum</option>
+                                        {clearanceOptions.map((o) => (
+                                            <option key={o.code} value={o.code}>
+                                                {o.label} or higher
+                                            </option>
+                                        ))}
+                                    </Select>
+                                </div>
+                                <Button type="submit" variant="secondary">
+                                    Save
+                                </Button>
+                            </ActionForm>
+                        </CardContent>
+                    </Card>
+                )}
+
                 <Card>
-                    <CardHeader>
+                    <CardHeader className="flex flex-wrap items-center justify-between gap-3">
                         <CardTitle>Submissions</CardTitle>
+                        {mustHaves.minClearance && (
+                            <TriageTabs roleId={role.id} active={triageFilter} counts={triageCounts} />
+                        )}
                     </CardHeader>
                     <CardContent>
                         {submissions.length === 0 ? (
-                            <p className="text-sm text-stone-500">No submissions yet.</p>
+                            <p className="text-sm text-stone-500">
+                                {triageFilter === 'all'
+                                    ? 'No submissions yet.'
+                                    : 'No applications in this view. Choose "All" to see every application.'}
+                            </p>
                         ) : (
                             <ul className="divide-y divide-stone-100 text-sm">
                                 {submissions.map((s) => (
-                                    <li key={s.id} className="flex items-center justify-between py-2">
+                                    <li key={s.id} className="flex items-start justify-between gap-3 py-2">
                                         {s.status === 'started' ? (
                                             // A draft is readable only by the responder's link; there
                                             // is nothing to review until it is submitted.
@@ -374,19 +431,24 @@ export default function ShowRole({
                                                 </span>
                                             </span>
                                         ) : (
-                                            <Link
-                                                href={`/dashboard/requests/${role.id}/submissions/${s.id}`}
-                                                className="font-medium underline-offset-2 hover:underline"
-                                            >
-                                                {s.purged ? 'Purged submission' : (s.responderEmail ?? 'Submission')}
-                                                <span className="ml-2 text-stone-400">
-                                                    {s.submittedAt
-                                                        ? new Date(s.submittedAt).toLocaleString('en-AU')
-                                                        : 'in progress'}
-                                                </span>
-                                            </Link>
+                                            <div className="min-w-0">
+                                                <Link
+                                                    href={`/dashboard/requests/${role.id}/submissions/${s.id}`}
+                                                    className="font-medium underline-offset-2 hover:underline"
+                                                >
+                                                    {s.purged
+                                                        ? 'Purged submission'
+                                                        : (s.responderEmail ?? 'Submission')}
+                                                    <span className="ml-2 text-stone-400">
+                                                        {s.submittedAt
+                                                            ? new Date(s.submittedAt).toLocaleString('en-AU')
+                                                            : 'in progress'}
+                                                    </span>
+                                                </Link>
+                                                <TriageCriteria triage={s.triage} />
+                                            </div>
                                         )}
-                                        <span className="flex items-center gap-2">
+                                        <span className="flex shrink-0 items-center gap-2">
                                             {isRfq && s.status !== 'started' && !s.purged && (
                                                 <Link
                                                     href={`/dashboard/submissions/${s.id}/rfq`}
@@ -394,6 +456,11 @@ export default function ShowRole({
                                                 >
                                                     RFQ response
                                                 </Link>
+                                            )}
+                                            {s.openSignals > 0 && (
+                                                <Badge variant="amber" title="Open signals worth checking">
+                                                    {s.openSignals} worth checking
+                                                </Badge>
                                             )}
                                             <Badge variant={statusBadgeVariant(s.status)}>
                                                 {s.status === 'started'

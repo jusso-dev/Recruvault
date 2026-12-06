@@ -157,6 +157,22 @@ pub static REGISTRY: &[SystemProcess] = &[
         sources: &["job:talent-pool.refresh-suggestions", "fn:matching::clearance_rank"],
         enabled: always,
     },
+    SystemProcess {
+        key: "application_triage_signals",
+        name: "Application must-have filter and integrity signals",
+        what_it_does: "Compares an applicant's self-declared clearance level with the minimum a recruiter set for the role, and flags things worth checking: the same resume file, phone or email used by different applicants, a sign-in email that differs from the verified link email, or several applicants from one network address in a short time. Each flag explains itself.",
+        personal_information: &[
+            "Self-declared security clearance level",
+            "Keyed one-way fingerprints of email, phone and resume file",
+            "Network address recorded with consent",
+        ],
+        decision_type: DecisionType::SubstantiallyAssists,
+        decision_reason: "The meets/missing view and flags could influence which applications a recruiter looks at first, so the program is treated as substantially assisting that decision.",
+        human_oversight: "Nothing is rejected, ranked or hidden. The full list is always one click away, and a recruiter reviews or dismisses every flag with an audited note.",
+        opt_out: "Applicants can ask the organisation to review any flag or filter result; a recruiter can dismiss it.",
+        sources: &["job:submission.signals"],
+        enabled: always,
+    },
 ];
 
 /// Automation that touches personal information but makes no decision about a person.

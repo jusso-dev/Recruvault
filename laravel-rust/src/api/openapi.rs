@@ -19,6 +19,24 @@ fn op(summary: &str, scope: &str, tag: &str) -> Value {
     })
 }
 
+/// Submission metadata with must-have triage and integrity signals, filterable by triage.,
+fn triage_op() -> Value {,
+    let mut operation = op(,
+        "List submission metadata, must-have triage, and integrity signals",
+        "submissions:read",
+        "submissions",
+    );,
+    operation["description"] = json!(,
+        "Each application carries `triage` ({status: no_criteria|meets|missing, criteria: [{kind, met, reason}]}) and `signals` ([{id, kind, severity: info|warn, explanation, status: open|reviewed|dismissed}]). Both assist a human reviewer: nothing is rejected, hidden, or ranked.",
+    );,
+    operation["parameters"] = json!([{,
+        "name": "triage", "in": "query", "required": false,
+        "schema": { "type": "string", "enum": ["all", "meets", "missing"], "default": "all" },
+        "description": "Narrow to applications that meet every must-have, or miss at least one.",
+    }]);,
+    operation,
+},
+
 fn with_body(mut operation: Value, schema: Value) -> Value {
     operation["requestBody"] = json!({ "required": true, "content": { "application/json": { "schema": schema } } });
     operation
@@ -90,6 +108,8 @@ pub fn document() -> Value {
             "/requests/{id}/nda": { "post": op("Upload an NDA (PDF or .docx)", "jd:write", "roles") },
             "/requests/{id}/submissions": { "get": op("List submission metadata", "submissions:read", "submissions") },
             "/submissions/{id}": { "patch": op("Move an application to a stage (shortlist or later needs active representation consent; 409 otherwise)", "submissions:write", "submissions") },
+            "/requests/{id}/submissions": { "get": triage_op() },
+            "/submissions/{id}": { "patch": op("Move an application to a stage", "submissions:write", "submissions") }
             "/match": { "post": op("Match opted-in candidates by opaque handle", "match:read", "matching") },
             "/reports/recruiter": { "get": op("Recruiter pipeline report", "reports:read", "reports") },
             "/me/profile": { "get": op("Read the discovery profile", "profile:read", "job seeker"), "patch": op("Update the discovery profile", "profile:write", "job seeker") },
@@ -105,7 +125,9 @@ pub fn document() -> Value {
             "/placements": { "get": op("List placement compliance records (amounts in cents, percentages in basis points)", "placements:read", "placements") },
             "/placements/{id}": { "get": op("Read a placement record and its margin schedule", "placements:read", "placements"), "patch": op("Update a placement record", "placements:write", "placements") },
             "/placements/{id}/margin-steps": { "post": op("Schedule a margin step-down", "placements:write", "placements") },
-            "/margin-steps/{id}": { "patch": op("Confirm a margin step was applied", "placements:write", "placements") }
+            "/margin-steps/{id}": { "patch": op("Confirm a margin step was applied", "placements:write", "placements") },
+            "/submissions/{id}/signals": { "get": op("List an application's integrity signals", "submissions:read", "submissions") },
+            "/submissions/{id}/signals/{signal}": { "patch": op("Mark a signal reviewed, or dismiss it with a note", "submissions:write", "submissions") }
         }
     })
 }

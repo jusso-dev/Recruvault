@@ -15,5 +15,7 @@ pub mod retention;
 pub mod review;
 pub mod rfq;
 pub mod talent_pool;
+pub mod signals;
 pub mod tokens;
+pub mod triage;
 pub mod wallet;

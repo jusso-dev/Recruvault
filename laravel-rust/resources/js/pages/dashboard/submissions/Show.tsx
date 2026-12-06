@@ -14,6 +14,7 @@ import {
     statusBadgeVariant,
 } from '@/components/ui';
 import { applicationStatusLabel } from '@/lib/application-status';
+import { SignalsPanel, TriageCriteria, type Signal, type Triage } from '@/components/triage';
 
 interface Props {
     shell: Shell;
@@ -36,6 +37,9 @@ interface Props {
     clearance: SubmissionClearance;
     canAttest: boolean;
     placementId: string | null;
+    signals: Signal[];
+    triage: Triage | null;
+    canReviewSignals: boolean;
 }
 
 export default function ShowSubmission({
@@ -52,6 +56,9 @@ export default function ShowSubmission({
     clearance,
     canAttest,
     placementId,
+    signals,
+    triage,
+    canReviewSignals,
 }: Props) {
     return (
         <AppShell title={`Submission: ${roleTitle}`} shell={shell}>
@@ -134,6 +141,19 @@ export default function ShowSubmission({
                     </Card>
                 ) : (
                     <>
+                        <SignalsPanel submissionId={submission.id} signals={signals} canReview={canReviewSignals} />
+
+                        {triage && triage.status !== 'no_criteria' && (
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Must-haves</CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <TriageCriteria triage={triage} />
+                                </CardContent>
+                            </Card>
+                        )}
+
                         <Card>
                             <CardHeader>
                                 <CardTitle>Structured values</CardTitle>
