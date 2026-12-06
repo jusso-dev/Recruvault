@@ -28,6 +28,10 @@ fn refuse(message: &str) -> laravel::Error {
 }
 
 pub fn slugify(name: &str) -> String {
+    slugify_at(name, laravel::now().timestamp().as_millisecond())
+}
+
+fn slugify_at(name: &str, millis: i64) -> String {
     let base: String = name
         .to_lowercase()
         .chars()
@@ -37,10 +41,7 @@ pub fn slugify(name: &str) -> String {
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
         .join("-");
-    let suffix = &hex::encode(Sha256::digest(format!(
-        "{name}:{}",
-        laravel::now().timestamp().as_millisecond()
-    )))[..6];
+    let suffix = &hex::encode(Sha256::digest(format!("{name}:{millis}")))[..6];
     format!("{}-{suffix}", if base.is_empty() { "organisation" } else { &base })
 }
 
@@ -773,9 +774,9 @@ pub async fn complete_setup(user: &User, input: SetupInput<'_>) -> laravel::Resu
 mod tests {
     #[test]
     fn slugs_are_url_safe_and_suffixed() {
-        let slug = super::slugify("Acme & Sons, Pty Ltd!");
+        let slug = super::slugify_at("Acme & Sons, Pty Ltd!", 1);
         assert!(slug.starts_with("acme-sons-pty-ltd-"));
         assert_eq!(slug.len(), "acme-sons-pty-ltd-".len() + 6);
-        assert!(super::slugify("!!!").starts_with("organisation-"));
+        assert!(super::slugify_at("!!!", 1).starts_with("organisation-"));
     }
 }
