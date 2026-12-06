@@ -121,6 +121,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             orgName => ctx.org_name.clone(),
             canCreate => ctx.can(Permission::RequestsCreate),
             canAudit => ctx.can(Permission::AuditView),
+            placementAlerts => crate::domain::placements::alerts(&ctx).await?,
             showShared => show_shared,
             roles => roles,
             shared => shared,

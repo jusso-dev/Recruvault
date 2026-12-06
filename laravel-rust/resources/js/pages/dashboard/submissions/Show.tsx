@@ -2,7 +2,17 @@ import { ActionForm } from '@/components/action-form';
 import { AppShell, type Shell } from '@/components/app-shell';
 import { DuplicateBadge, RepresentationBadge, type RepresentationStatus } from '@/components/representation';
 import { SubmissionClearanceCard, type SubmissionClearance } from '@/components/clearance';
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Select, statusBadgeVariant } from '@/components/ui';
+import {
+    Badge,
+    Button,
+    ButtonLink,
+    Card,
+    CardContent,
+    CardHeader,
+    CardTitle,
+    Select,
+    statusBadgeVariant,
+} from '@/components/ui';
 import { applicationStatusLabel } from '@/lib/application-status';
 
 interface Props {
@@ -25,6 +35,7 @@ interface Props {
     representation: RepresentationStatus;
     clearance: SubmissionClearance;
     canAttest: boolean;
+    placementId: string | null;
 }
 
 export default function ShowSubmission({
@@ -40,6 +51,7 @@ export default function ShowSubmission({
     representation,
     clearance,
     canAttest,
+    placementId,
 }: Props) {
     return (
         <AppShell title={`Submission: ${roleTitle}`} shell={shell}>
@@ -101,6 +113,16 @@ export default function ShowSubmission({
                         )}
                     </CardContent>
                 </Card>
+                {placementId && (
+                    <Card>
+                        <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4 text-sm">
+                            <span>This application is placed. Record the engagement, licence and rates.</span>
+                            <ButtonLink href={`/dashboard/placements/${placementId}`} variant="secondary" size="sm">
+                                Open placement record
+                            </ButtonLink>
+                        </CardContent>
+                    </Card>
+                )}
 
                 {submission.purgedAt ? (
                     <Card>

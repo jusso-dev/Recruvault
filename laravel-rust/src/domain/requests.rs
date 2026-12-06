@@ -384,6 +384,9 @@ pub async fn set_submission_status(ctx: &OrgContext, submission_id: Uuid, status
         Ok(())
     })
     .await?;
+    if status == "placed" {
+        crate::domain::placements::open_for_submission(ctx, request.org_id, submission_id).await?;
+    }
 
     let contributors =
         crate::domain::automation::contributors_to_submission(request.id, submission.candidate_account_id).await?;

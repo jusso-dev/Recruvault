@@ -76,4 +76,16 @@ fn schedule(schedule: &mut Schedule) {
         .daily_at("23:00")
         .name("clearance-reminders")
         .on_one_runner();
+
+    schedule
+        .call(async || crate::jobs::placements::run_margin_steps().await.map(|_| ()))
+        .daily_at("21:30")
+        .name("placement-margin-steps")
+        .on_one_runner();
+
+    schedule
+        .call(async || crate::jobs::placements::queue_licence_reminders().await.map(|_| ()))
+        .daily_at("21:45")
+        .name("labour-hire-licence-reminders")
+        .on_one_runner();
 }

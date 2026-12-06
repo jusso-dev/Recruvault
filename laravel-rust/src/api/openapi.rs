@@ -101,7 +101,11 @@ pub fn document() -> Value {
             "/requests/{id}/pool-suggestions": { "get": op("Opted-in talent pool candidates who may fit a role: shared preferences only, no identity", "match:read", "matching") },
             "/me/talent-pool": { "get": op("List organisations you allow to contact you about future roles", "profile:read", "job seeker") },
             "/me/clearance": { "get": op("Read the self-declared clearance record and lifecycle guidance", "profile:read", "job seeker"), "put": op("Save the self-declared clearance record", "profile:write", "job seeker") },
-            "/requests/{id}/clearance": { "get": op("Read a role's clearance requirement and sponsorability", "roles:read", "roles"), "put": op("Set a role's clearance requirement and sponsor", "roles:write", "roles") }
+            "/requests/{id}/clearance": { "get": op("Read a role's clearance requirement and sponsorability", "roles:read", "roles"), "put": op("Set a role's clearance requirement and sponsor", "roles:write", "roles") },
+            "/placements": { "get": op("List placement compliance records (amounts in cents, percentages in basis points)", "placements:read", "placements") },
+            "/placements/{id}": { "get": op("Read a placement record and its margin schedule", "placements:read", "placements"), "patch": op("Update a placement record", "placements:write", "placements") },
+            "/placements/{id}/margin-steps": { "post": op("Schedule a margin step-down", "placements:write", "placements") },
+            "/margin-steps/{id}": { "patch": op("Confirm a margin step was applied", "placements:write", "placements") }
         }
     })
 }

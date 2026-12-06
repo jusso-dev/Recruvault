@@ -74,6 +74,14 @@ pub async fn show(
     .await?;
 
     let representation = crate::domain::representation::status_for(&review.submission, &review.request).await?;
+    let placement_id: Option<Uuid> = if crate::domain::placements::can_view_placements(&ctx) {
+        db::query!("SELECT id FROM placements WHERE submission_id = {id} AND org_id = {org}")
+            .scalar()
+            .await?
+    } else {
+        None
+    };
+
     let submission = &review.submission;
     Ok(inertia::render(
         "dashboard/submissions/Show",
@@ -94,6 +102,7 @@ pub async fn show(
             representation => representation,
             clearance => clearance,
             canAttest => crate::access::rbac::can_attest_clearance(ctx.role),
+            placementId => placement_id,
         },
     ))
 }

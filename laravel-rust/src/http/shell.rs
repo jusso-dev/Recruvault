@@ -17,6 +17,9 @@ pub fn org(ctx: &OrgContext) -> Value {
         nav.push(item("/dashboard/job-alerts", "Matched alerts", "alerts", false));
         nav.push(item("/dashboard/rfq-answers", "Answer library", "requests", false));
     }
+    if crate::domain::placements::can_view_placements(ctx) {
+        nav.push(item("/dashboard/placements", "Placements", "placements", false));
+    }
     if ctx.can(Permission::ApiManage) {
         nav.push(item("/dashboard/integrations", "API & MCP", "integrations", false));
     }

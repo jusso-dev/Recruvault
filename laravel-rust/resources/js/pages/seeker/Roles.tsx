@@ -19,6 +19,14 @@ import {
     statusBadgeVariant,
 } from '@/components/ui';
 import { applicationStatusLabel, canWithdrawApplication } from '@/lib/application-status';
+import {
+    formatBasisPoints,
+    formatCents,
+    formatDate,
+    rateUnitLabel,
+    type Margin,
+    type RateUnit,
+} from '@/lib/placements';
 import { formatSalaryRange, roleMetadataLabel } from '@/lib/role-metadata';
 
 interface SharedPricing {
@@ -32,6 +40,15 @@ interface SharedPricing {
 
 const money = (cents: number) =>
     new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(cents / 100);
+
+interface RateSummary {
+    rateUnit: RateUnit | null;
+    payRateCents: number | null;
+    margin: Margin | null;
+    startDate: string | null;
+    endDate: string | null;
+    upcomingSteps: { effectiveOn: string; marginBasisPoints: number }[];
+}
 
 interface Role {
     id: string;
@@ -50,7 +67,46 @@ interface Role {
     createdAt: string;
     saved: boolean;
     response: { id: string; status: string; pricing?: SharedPricing | null } | null;
+    rateSummary: RateSummary | null;
     matchScore: number | null;
+}
+
+function RateSummaryPanel({ summary }: { summary: RateSummary }) {
+    return (
+        <div className="mt-3 max-w-2xl rounded-md border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-700">
+            <p className="font-semibold text-stone-900">Your rate summary</p>
+            <dl className="tnum mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-3">
+                <div>
+                    <dt className="text-stone-500">Pay rate</dt>
+                    <dd>
+                        {formatCents(summary.payRateCents)} {rateUnitLabel(summary.rateUnit)}
+                    </dd>
+                </div>
+                <div>
+                    <dt className="text-stone-500">Agency margin</dt>
+                    <dd>
+                        {summary.margin
+                            ? `${formatCents(summary.margin.cents)} (${formatBasisPoints(summary.margin.basisPoints)})`
+                            : '—'}
+                    </dd>
+                </div>
+                <div>
+                    <dt className="text-stone-500">End date</dt>
+                    <dd>{formatDate(summary.endDate)}</dd>
+                </div>
+            </dl>
+            {summary.upcomingSteps.length > 0 && (
+                <ul className="mt-2 space-y-0.5">
+                    {summary.upcomingSteps.map((step) => (
+                        <li key={step.effectiveOn}>
+                            From {formatDate(step.effectiveOn)} the margin drops to{' '}
+                            {formatBasisPoints(step.marginBasisPoints)}.
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
 }
 
 interface Props {
@@ -123,6 +179,7 @@ function RoleRow({ role: request }: { role: Role }) {
                         </dl>
                     </div>
                 )}
+                {request.rateSummary && <RateSummaryPanel summary={request.rateSummary} />}
             </div>
             <div className="flex items-center gap-2">
                 {request.matchScore != null && <Badge variant="green">{request.matchScore}% alert match</Badge>}

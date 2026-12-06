@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use laravel::session::StartSession;
 use serde_json::json;
 
-use crate::http::handlers::{api_clearance, api_documents, api_v1, health, rfq, webhooks};
+use crate::http::handlers::{api_clearance, api_documents, api_placements, api_v1, health, rfq, webhooks};
 
 pub fn routes(route: &mut Router) {
     route.get("/health", health::show);
@@ -54,6 +54,11 @@ pub fn routes(route: &mut Router) {
             route.put("/me/clearance", api_clearance::update);
             route.get("/requests/{id}/clearance", api_clearance::show_requirement);
             route.put("/requests/{id}/clearance", api_clearance::update_requirement);
+            route.get("/placements", api_placements::index);
+            route.get("/placements/{id}", api_placements::show);
+            route.patch("/placements/{id}", api_placements::update);
+            route.post("/placements/{id}/margin-steps", api_placements::store_step);
+            route.patch("/margin-steps/{id}", api_placements::update_step);
         });
 
     route.fallback(async || (StatusCode::NOT_FOUND, Json(json!({ "error": "Not found." }))));

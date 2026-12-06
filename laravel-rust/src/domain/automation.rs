@@ -162,6 +162,26 @@ pub static REGISTRY: &[SystemProcess] = &[
 /// Automation that touches personal information but makes no decision about a person.
 pub static NOT_DECISIONS: &[(&str, &str)] = &[
     (
+        "job:placements.margin-step-reminder",
+        "Reminds the recruiter that a margin change they scheduled is due. It decides nothing about the contractor.",
+    ),
+    (
+        "job:placements.licence-expiry-reminder",
+        "Reminds the organisation that its own labour hire licence is nearing expiry. It concerns the organisation, not a person.",
+    ),
+    (
+        "job:placements.notify-contractor",
+        "Tells a contractor their rate summary was shared or changed after a recruiter did so.",
+    ),
+    (
+        "schedule:placement-margin-steps",
+        "Finds scheduled margin changes that are due so the recruiter is reminded.",
+    ),
+    (
+        "schedule:labour-hire-licence-reminders",
+        "Finds organisation licences nearing expiry so the organisation is reminded.",
+    ),
+    (
         "job:clearance.revalidation-reminder",
         "Reminds a job seeker that their own inactive clearance is nearing its revalidation date. It informs them; it decides nothing about them.",
     ),
