@@ -35,7 +35,7 @@ interface Role {
     expiresAt: string | null;
     createdAt: string;
     saved: boolean;
-    response: { id: string; status: string } | null;
+    response: { id: string; status: string; lastUpdateAt: string | null } | null;
     matchScore: number | null;
 }
 
@@ -77,6 +77,12 @@ function RoleRow({ role: request }: { role: Role }) {
                     )}
                     {request.expiresAt && <span>Closes {new Date(request.expiresAt).toLocaleDateString('en-AU')}</span>}
                     {myResponse && <span>{applicationStatusLabel(myResponse.status)}</span>}
+                    {myResponse?.lastUpdateAt && (
+                        <span>
+                            {myResponse.status === 'declined' ? 'Not progressing' : 'Last update'} —{' '}
+                            {new Date(myResponse.lastUpdateAt).toLocaleDateString('en-AU')}
+                        </span>
+                    )}
                 </div>
             </div>
             <div className="flex items-center gap-2">

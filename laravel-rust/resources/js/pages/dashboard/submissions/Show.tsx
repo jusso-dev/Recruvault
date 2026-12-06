@@ -1,6 +1,18 @@
 import { ActionForm } from '@/components/action-form';
 import { AppShell, type Shell } from '@/components/app-shell';
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Select, statusBadgeVariant } from '@/components/ui';
+import { waitingOn, type WaitingReviewer } from '@/components/courtesy';
+import {
+    Badge,
+    Button,
+    Card,
+    CardContent,
+    CardHeader,
+    CardTitle,
+    Label,
+    Select,
+    statusBadgeVariant,
+    Textarea,
+} from '@/components/ui';
 import { applicationStatusLabel } from '@/lib/application-status';
 
 interface Props {
@@ -20,6 +32,44 @@ interface Props {
     shares: { userId: string; name: string; email: string; createdAt: string }[];
     canSetStatus: boolean;
     canDelete: boolean;
+    feedback: {
+        userId: string;
+        reviewerName: string;
+        recommendation: 'recommend' | 'do_not_recommend';
+        note: string | null;
+        updatedAt: string;
+    }[];
+    canGiveFeedback: boolean;
+    myNote: string | null;
+    courtesyLog: {
+        kind: 'in_progress' | 'not_progressing' | 'reviewer_nudge';
+        status: 'scheduled' | 'sent' | 'suppressed' | 'cancelled';
+        reviewerName: string | null;
+        sendAfter: string;
+        sentAt: string | null;
+    }[];
+    waitingOnReviewers: WaitingReviewer[];
+}
+
+const COURTESY_KIND: Record<string, string> = {
+    in_progress: '“Still in progress” update to the candidate',
+    not_progressing: '“Not progressing” message to the candidate',
+    reviewer_nudge: 'Reminder to',
+};
+
+function courtesyStatus(entry: Props['courtesyLog'][number]) {
+    const date = (at: string) =>
+        new Date(at).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    switch (entry.status) {
+        case 'sent':
+            return `Sent ${date(entry.sentAt ?? entry.sendAfter)}`;
+        case 'scheduled':
+            return `Sends ${date(entry.sendAfter)}`;
+        case 'suppressed':
+            return 'Not sent: the address has bounced or complained';
+        default:
+            return 'Cancelled';
+    }
 }
 
 export default function ShowSubmission({
@@ -32,7 +82,13 @@ export default function ShowSubmission({
     shares,
     canSetStatus,
     canDelete,
+    feedback,
+    canGiveFeedback,
+    myNote,
+    courtesyLog,
+    waitingOnReviewers,
 }: Props) {
+    const held = courtesyLog.some((entry) => entry.kind === 'not_progressing' && entry.status === 'scheduled');
     return (
         <AppShell title={`Submission: ${roleTitle}`} shell={shell}>
             <div className="mx-auto max-w-3xl space-y-6">
@@ -48,6 +104,28 @@ export default function ShowSubmission({
                         {applicationStatusLabel(submission.status)}
                     </Badge>
                 </div>
+
+                {waitingOnReviewers.length > 0 && (
+                    <ul className="space-y-1" aria-label="Reviewers yet to respond">
+                        {waitingOnReviewers.map((row) => (
+                            <li
+                                key={row.reviewerUserId}
+                                className={`rounded-md border px-3 py-2 text-sm ${row.overdue ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-stone-200 bg-stone-50 text-stone-700'}`}
+                            >
+                                {waitingOn(row)}
+                                {row.nudgesSent > 0 &&
+                                    ` · reminded ${row.nudgesSent} time${row.nudgesSent === 1 ? '' : 's'}`}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+
+                {held && (
+                    <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                        The &ldquo;not progressing&rdquo; email is on hold. Move this application to another stage
+                        before it sends to cancel it.
+                    </p>
+                )}
 
                 {submission.purgedAt ? (
                     <Card>
@@ -124,6 +202,91 @@ export default function ShowSubmission({
                     </>
                 )}
 
+                {(feedback.length > 0 || canGiveFeedback) && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Reviewer feedback</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            {feedback.length > 0 && (
+                                <ul className="divide-y divide-stone-100">
+                                    {feedback.map((f) => (
+                                        <li key={f.userId} className="space-y-1 py-2 text-sm">
+                                            <div className="flex items-center gap-2">
+                                                <span className="font-medium">{f.reviewerName}</span>
+                                                <Badge variant={f.recommendation === 'recommend' ? 'green' : 'red'}>
+                                                    {f.recommendation === 'recommend'
+                                                        ? 'Recommends'
+                                                        : "Doesn't recommend"}
+                                                </Badge>
+                                                <span className="tnum text-xs text-stone-400">
+                                                    {new Date(f.updatedAt).toLocaleDateString('en-AU')}
+                                                </span>
+                                            </div>
+                                            {f.note && <p className="whitespace-pre-line text-stone-700">{f.note}</p>}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                            {canGiveFeedback && !submission.purgedAt && (
+                                <ActionForm
+                                    action={`/dashboard/submissions/${submission.id}/feedback`}
+                                    className="space-y-3"
+                                >
+                                    <div>
+                                        <Label htmlFor="feedbackNote">Note for the recruiter (optional)</Label>
+                                        <Textarea
+                                            id="feedbackNote"
+                                            name="note"
+                                            rows={3}
+                                            maxLength={2000}
+                                            defaultValue={myNote ?? ''}
+                                        />
+                                    </div>
+                                    <div className="flex flex-wrap gap-2">
+                                        <Button type="submit" name="recommendation" value="recommend">
+                                            Recommend
+                                        </Button>
+                                        <Button
+                                            type="submit"
+                                            name="recommendation"
+                                            value="do_not_recommend"
+                                            variant="secondary"
+                                        >
+                                            Don&apos;t recommend
+                                        </Button>
+                                    </div>
+                                    <p className="text-xs text-stone-500">
+                                        The recruiter decides the next step. Your note is encrypted.
+                                    </p>
+                                </ActionForm>
+                            )}
+                        </CardContent>
+                    </Card>
+                )}
+
+                {courtesyLog.length > 0 && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Courtesy messages</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <ul className="divide-y divide-stone-100">
+                                {courtesyLog.map((entry, index) => (
+                                    <li key={index} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+                                        <span>
+                                            {COURTESY_KIND[entry.kind]}
+                                            {entry.kind === 'reviewer_nudge' &&
+                                                ` ${entry.reviewerName ?? 'a reviewer'}`}
+                                        </span>
+                                        <span className="tnum text-stone-500">{courtesyStatus(entry)}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </CardContent>
+                    </Card>
+                )}
+
                 {shares.length > 0 && (
                     <Card>
                         <CardHeader>
@@ -192,6 +355,10 @@ export default function ShowSubmission({
                                     <option value="withdrawn">Withdrawn</option>
                                 </Select>
                             </div>
+                            <label className="flex items-center gap-2 pb-2 text-sm">
+                                <input type="checkbox" name="hold_courtesy" />
+                                Hold the &ldquo;not progressing&rdquo; email for 24 hours
+                            </label>
                             <Button type="submit" variant="secondary">
                                 Update
                             </Button>

@@ -107,6 +107,11 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         .filter(|r| matches!(r["status"].as_str(), Some("open" | "closing_soon")))
         .count();
     let show_shared = !shared.is_empty() || !ctx.can(Permission::RequestsCreate);
+    let courtesy = if ctx.can(Permission::RequestsCreate) {
+        Some(crate::domain::courtesy::overview(&ctx).await?)
+    } else {
+        None
+    };
 
     Ok(inertia::render(
         "dashboard/Index",
@@ -119,6 +124,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             showShared => show_shared,
             roles => roles,
             shared => shared,
+            courtesy => courtesy,
             activity => week_series(&created, now),
             metrics => json!({
                 "activeRoles": active_roles,

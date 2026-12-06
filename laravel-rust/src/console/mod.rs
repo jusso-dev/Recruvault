@@ -64,4 +64,12 @@ fn schedule(schedule: &mut Schedule) {
         .name("migrate-legacy-documents")
         .without_overlapping_for(30.minutes())
         .on_one_runner();
+
+    // Hourly, so a 24-hour hold on a "not progressing" email ends close to when it was promised...
+    schedule
+        .call(async || crate::jobs::courtesy::queue_courtesy_messages().await.map(|_| ()))
+        .hourly_at(23)
+        .name("courtesy-updates")
+        .without_overlapping_for(55.minutes())
+        .on_one_runner();
 }

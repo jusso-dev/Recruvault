@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { ArrowUpRight, ChevronRight, CircleAlert, FilePlus2, Inbox } from 'lucide-react';
 
 import { AppShell, type Shell } from '@/components/app-shell';
+import { CourtesyDashboard, type CourtesyOverview } from '@/components/courtesy';
 import { DistributionChart, MetricLedger, TrendChart, type DistributionItem } from '@/components/dashboard-visuals';
 import { Badge, ButtonLink, Card, CardContent, statusBadgeVariant } from '@/components/ui';
 import { applicationStatusLabel } from '@/lib/application-status';
@@ -42,6 +43,7 @@ interface Props {
     showShared: boolean;
     roles: Role[];
     shared: Shared[];
+    courtesy: CourtesyOverview | null;
     activity: { start: string; value: number }[];
     metrics: {
         activeRoles: number;
@@ -62,6 +64,7 @@ export default function DashboardIndex({
     showShared,
     roles,
     shared,
+    courtesy,
     activity,
     metrics,
     distribution,
@@ -160,6 +163,8 @@ export default function DashboardIndex({
                         </CardContent>
                     </Card>
                 </section>
+
+                {courtesy && <CourtesyDashboard courtesy={courtesy} />}
 
                 {showShared && (
                     <section aria-labelledby="shared-heading">

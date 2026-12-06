@@ -7,6 +7,7 @@ use crate::http::handlers::{
     magic_links, organisations, passkeys, passwords, registrations, roles, seeker, sessions, submissions, vault,
     verification, wallet,
 };
+use crate::http::handlers::{courtesy_settings, submission_feedback};
 
 pub fn routes(route: &mut Router) {
     route.get("/", landing::show);
@@ -135,6 +136,9 @@ pub fn routes(route: &mut Router) {
         route.post("/vault/rotate", vault::rotate);
         route.post("/vault/rotate/cancel", vault::cancel_rotation);
         route.post("/vault/legacy-migration", vault::migrate_legacy);
+
+        route.put("/dashboard/settings/courtesy", courtesy_settings::update);
+        route.post("/dashboard/submissions/{id}/feedback", submission_feedback::store);
     });
 
     route

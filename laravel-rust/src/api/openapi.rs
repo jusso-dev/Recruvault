@@ -41,9 +41,9 @@ pub fn document() -> Value {
             "/requests/{id}/jd": { "post": op("Upload a job description (PDF or .docx)", "jd:write", "roles") },
             "/requests/{id}/nda": { "post": op("Upload an NDA (PDF or .docx)", "jd:write", "roles") },
             "/requests/{id}/submissions": { "get": op("List submission metadata", "submissions:read", "submissions") },
-            "/submissions/{id}": { "patch": op("Move an application to a stage", "submissions:write", "submissions") },
+            "/submissions/{id}": { "patch": op("Move an application to a stage. Set holdCourtesy to delay a \"not progressing\" email by 24 hours", "submissions:write", "submissions") },
             "/match": { "post": op("Match opted-in candidates by opaque handle", "match:read", "matching") },
-            "/reports/recruiter": { "get": op("Recruiter pipeline report", "reports:read", "reports") },
+            "/reports/recruiter": { "get": op("Recruiter pipeline report, including candidates owed a response and reviewers holding things up", "reports:read", "reports") },
             "/me/profile": { "get": op("Read the discovery profile", "profile:read", "job seeker"), "patch": op("Update the discovery profile", "profile:write", "job seeker") },
             "/me/applications": { "get": op("List your applications", "applications:read", "job seeker") },
             "/me/documents": { "get": op("List career-document metadata", "documents:read", "job seeker") }

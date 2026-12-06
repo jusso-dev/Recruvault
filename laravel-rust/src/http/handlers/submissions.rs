@@ -10,9 +10,9 @@ use serde_json::json;
 use crate::access::guards;
 use crate::access::rbac::Permission;
 use crate::audit::{self, Entry};
-use crate::domain::requests;
 use crate::domain::retention;
 use crate::domain::review::load_for_review;
+use crate::domain::{courtesy, requests};
 use crate::http::{RequestMeta, shell};
 use crate::models::{ActorType, User};
 
@@ -21,8 +21,19 @@ pub async fn show(
     Params((_role, id)): Params<(Uuid, Uuid)>,
 ) -> laravel::Result<Page> {
     let (ctx, vault) = guards::require_unlocked_org(Some(&user), None).await?;
-    let review = load_for_review(&ctx, id, vault.crk).await?;
+    let review = load_for_review(&ctx, id, vault.crk.clone()).await?;
     let org = ctx.org_id;
+    courtesy::mark_viewed(id, &ctx.user_id).await?;
+    let feedback = courtesy::feedback_for(&ctx, id, &vault.crk).await?;
+    let my_note = feedback
+        .iter()
+        .find(|f| f.user_id == ctx.user_id)
+        .and_then(|f| f.note.clone());
+    let is_reviewer =
+        db::query!("SELECT 1 FROM submission_shares WHERE submission_id = {id} AND user_id = {ctx.user_id}")
+            .select_one()
+            .await?
+            .is_some();
 
     let reviewers = if ctx.can(Permission::RequestsCreate) {
         db::query!(
@@ -39,6 +50,15 @@ pub async fn show(
     };
 
     let manages_shares = review.request.created_by == ctx.user_id || ctx.can(Permission::UsersManage);
+    let (courtesy_log, waiting) = if ctx.can(Permission::SubmissionsViewOwn) {
+        let overview = courtesy::overview(&ctx).await?;
+        (
+            courtesy::log_for(id).await?,
+            overview.waiting.into_iter().filter(|w| w.submission_id == id).collect(),
+        )
+    } else {
+        (Vec::new(), Vec::new())
+    };
     let shares = if manages_shares {
         db::query!(
             "SELECT s.user_id, s.created_at, u.name, u.email FROM submission_shares s JOIN \"user\" u ON u.id = s.user_id
@@ -88,6 +108,11 @@ pub async fn show(
             shares => shares,
             canSetStatus => ctx.can(Permission::SubmissionsViewOwn),
             canDelete => ctx.can(Permission::DeletionAction),
+            feedback => feedback,
+            canGiveFeedback => is_reviewer,
+            myNote => my_note,
+            courtesyLog => courtesy_log,
+            waitingOnReviewers => waiting,
         },
     ))
 }
@@ -97,6 +122,7 @@ pub async fn show(
 pub struct UpdateStatus {
     #[validate(required)]
     pub status: String,
+    pub hold_courtesy: Option<String>,
 }
 
 pub async fn update(
@@ -105,7 +131,7 @@ pub async fn update(
     Valid(form): Valid<UpdateStatus>,
 ) -> laravel::Result<Redirect> {
     let (ctx, _) = guards::require_unlocked_org(Some(&user), Some(Permission::SubmissionsViewOwn)).await?;
-    requests::set_submission_status(&ctx, id, &form.status).await?;
+    requests::set_submission_status(&ctx, id, &form.status, form.hold_courtesy.is_some()).await?;
     inertia::flash("toast", "Application stage updated.")?;
     Ok(Redirect::back())
 }

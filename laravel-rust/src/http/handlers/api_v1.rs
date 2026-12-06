@@ -149,9 +149,12 @@ pub async fn show_role(Params(id): Params<String>, request: Request) -> ApiResul
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct StatusBody {
     #[serde(default)]
     status: String,
+    #[serde(default)]
+    hold_courtesy: bool,
 }
 
 pub async fn update_role(Params(id): Params<String>, request: Request) -> ApiResult {
@@ -242,7 +245,7 @@ pub async fn update_submission(Params(id): Params<String>, request: Request) -> 
             .json::<serde_json::Value>()
             .map_err(|_| bad_request("Invalid JSON body."))?,
     )?;
-    roles::set_submission_status(&caller.ctx, id, &input.status)
+    roles::set_submission_status(&caller.ctx, id, &input.status, input.hold_courtesy)
         .await
         .api()?;
     ok(json!({ "id": id, "status": input.status }))
@@ -383,7 +386,10 @@ pub async fn my_applications(request: Request) -> ApiResult {
     let caller = api::candidate_caller(&request, "applications:read").await.api()?;
     let owner = caller.ctx.candidate_account_id;
     let rows = db::query!(
-        "SELECT s.id, r.id AS role_id, r.title, o.name AS organisation, s.status, s.submitted_at, s.updated_at
+        "SELECT s.id, r.id AS role_id, r.title, o.name AS organisation, CASE WHEN s.status = 'declined' AND EXISTS (SELECT 1 FROM courtesy_messages m WHERE m.submission_id = s.id AND m.kind = 'not_progressing' AND m.status = 'scheduled') THEN 'under_review' ELSE s.status END AS status, s.submitted_at, s.updated_at,
+                GREATEST(s.updated_at, COALESCE(s.submitted_at, s.created_at),
+                  COALESCE((SELECT max(m.sent_at) FROM courtesy_messages m WHERE m.submission_id = s.id AND m.status = 'sent'
+                              AND m.kind IN ('in_progress', 'not_progressing')), s.created_at)) AS last_update_at
          FROM submissions s JOIN requests r ON r.id = s.request_id JOIN organisations o ON o.id = r.org_id
          WHERE s.candidate_account_id = {owner} ORDER BY s.updated_at DESC"
     )
@@ -398,6 +404,7 @@ pub async fn my_applications(request: Request) -> ApiResult {
                 "id": r.try_get::<Uuid>("id")?, "roleId": r.try_get::<Uuid>("role_id")?, "roleTitle": r.try_get::<String>("title")?,
                 "organisation": r.try_get::<String>("organisation")?, "statusLabel": status_label(&status), "status": status,
                 "submittedAt": r.try_get::<Option<laravel::time::Timestamp>>("submitted_at")?, "updatedAt": r.try_get::<laravel::time::Timestamp>("updated_at")?,
+                "lastUpdateAt": r.try_get::<laravel::time::Timestamp>("last_update_at")?,
             }))
         })
         .collect::<laravel::Result<_>>()
@@ -469,5 +476,8 @@ pub async fn recruiter_report(request: Request) -> ApiResult {
         .await
         .api()?;
     let data = crate::domain::reports::load(&caller.ctx).await.api()?;
-    ok(crate::domain::reports::build(&data, laravel::now().into()))
+    let mut report = crate::domain::reports::build(&data, laravel::now().into());
+    let courtesy = crate::domain::courtesy::overview(&caller.ctx).await.api()?;
+    crate::domain::reports::add_courtesy(&mut report, &courtesy);
+    ok(report)
 }
