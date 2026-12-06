@@ -3,7 +3,7 @@ use laravel::http::middleware::{PreventRequestForgery, Throttle, ValidateSignatu
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    landing, links, magic_links, passkeys, passwords, registrations, sessions, vault, verification,
+    landing, links, magic_links, organisations, passkeys, passwords, registrations, sessions, vault, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -33,6 +33,9 @@ pub fn routes(route: &mut Router) {
     route.post("/r/{token}/draft", links::save_draft);
     route.get("/r/{token}/done", links::done);
 
+    route.get("/setup", organisations::setup_page);
+    route.get("/invite/{token}", organisations::invitation_page);
+
     route
         .get("/magic-link", magic_links::show)
         .middleware(ValidateSignature)
@@ -53,6 +56,18 @@ pub fn routes(route: &mut Router) {
         route.post("/account/passkeys/options", passkeys::create);
         route.post("/account/passkeys", passkeys::store);
         route.delete("/account/passkeys/{id}", passkeys::destroy);
+
+        route.post("/setup", organisations::setup);
+        route.get("/onboarding", organisations::onboarding_page);
+        route.post("/organisations", organisations::store);
+        route.post("/invite/{token}", organisations::accept);
+
+        route.post("/dashboard/settings/invitations", organisations::invite);
+        route.delete("/dashboard/settings/invitations/{id}", organisations::revoke_invitation);
+        route.patch("/dashboard/settings/members/{id}", organisations::update_member);
+        route.delete("/dashboard/settings/members/{id}", organisations::remove_member);
+        route.patch("/dashboard/settings", organisations::update_settings);
+        route.post("/dashboard/settings/domain/verify", organisations::verify_domain);
 
         route.get("/vault/enroll", vault::enroll_page);
         route.post("/vault/enroll", vault::enroll);

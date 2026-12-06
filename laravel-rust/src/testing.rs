@@ -24,6 +24,13 @@ pub fn configure() -> ApplicationBuilder {
             ("SESSION_DRIVER", "memory"),
             ("SMS_SENDER", "log"),
             ("WORKFLOW_STORE", "memory"),
+            ("BETTER_AUTH_SECRET", "test-auth-secret-0123456789abcdef0123456789"),
+            ("LINK_SESSION_SECRET", "link-secret-for-tests-0123456789abcdef"),
+            (
+                "LOCAL_KEK",
+                "8f3a1c5e7b9d2f4a6c8e0b1d3f5a7c9e1b3d5f7a9c2e4b6d8f0a2c4e6b8d0f2a",
+            ),
+            ("SCAN_DISABLED", "true"),
         ])
         .refresh_database()
 }

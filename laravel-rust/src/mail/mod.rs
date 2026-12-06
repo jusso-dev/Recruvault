@@ -2,6 +2,8 @@
 //! links only to the Recruvault domain, and OTP mail says plainly that Recruvault never asks for
 //! the code. Every HTML email carries a text alternative, and hard-bounced addresses are skipped.
 
+pub mod resend_domains;
+
 use laravel::db;
 use laravel::mail::{self, Address, Mailable, Message};
 use laravel::time::Timestamp;

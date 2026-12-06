@@ -1,6 +1,7 @@
 pub mod landing;
 pub mod links;
 pub mod magic_links;
+pub mod organisations;
 pub mod passkeys;
 pub mod passwords;
 pub mod registrations;
