@@ -1,6 +1,7 @@
 pub mod automation;
 pub mod automation_register;
 pub mod clearance;
+pub mod courtesy;
 pub mod fields;
 pub mod job_alerts;
 pub mod links;
@@ -14,8 +15,8 @@ pub mod responses;
 pub mod retention;
 pub mod review;
 pub mod rfq;
-pub mod talent_pool;
 pub mod signals;
+pub mod talent_pool;
 pub mod tokens;
 pub mod triage;
 pub mod wallet;

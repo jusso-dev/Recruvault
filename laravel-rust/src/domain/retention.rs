@@ -97,6 +97,7 @@ async fn purge_submission_rows(submission_id: Uuid, erasure_id: Uuid) -> laravel
     db::query!("UPDATE submission_signals SET review_note = NULL WHERE submission_id = {submission_id}")
         .update()
         .await?;
+    crate::domain::courtesy::shred_feedback(submission_id).await?;
     for doc in &docs {
         if let Some(dek_id) = doc.try_get::<Option<Uuid>>("dek_id")? {
             keys::shred_data_key(dek_id).await?;

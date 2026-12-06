@@ -113,6 +113,12 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         Vec::new()
     };
 
+    let courtesy = if ctx.can(Permission::RequestsCreate) {
+        Some(crate::domain::courtesy::overview(&ctx).await?)
+    } else {
+        None
+    };
+
     Ok(inertia::render(
         "dashboard/Index",
         props! {
@@ -125,6 +131,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             showShared => show_shared,
             roles => roles,
             shared => shared,
+            courtesy => courtesy,
             activity => week_series(&created, now),
             openRfqs => open_rfqs,
             metrics => json!({

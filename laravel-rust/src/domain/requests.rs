@@ -360,8 +360,14 @@ pub async fn set_status(ctx: &OrgContext, request_id: Uuid, status: &str) -> lar
 }
 
 /// Moves an application to a recruiter stage. Writing is never broader than reading: the same
-/// ownership and share gate applies.
-pub async fn set_submission_status(ctx: &OrgContext, submission_id: Uuid, status: &str) -> laravel::Result<Uuid> {
+/// ownership and share gate applies. `hold_courtesy` delays a "not progressing" email by 24 hours
+/// so the decision can still be undone.
+pub async fn set_submission_status(
+    ctx: &OrgContext,
+    submission_id: Uuid,
+    status: &str,
+    hold_courtesy: bool,
+) -> laravel::Result<Uuid> {
     if !fields::RECRUITER_APPLICATION_STATUSES.contains(&status) {
         return Err(bad("Invalid status."));
     }
@@ -407,6 +413,7 @@ pub async fn set_submission_status(ctx: &OrgContext, submission_id: Uuid, status
         )),
     )
     .await?;
+    crate::domain::courtesy::stage_changed(ctx, &submission, status, hold_courtesy).await?;
 
     Ok(request.id)
 }

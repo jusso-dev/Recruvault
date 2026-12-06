@@ -19,23 +19,23 @@ fn op(summary: &str, scope: &str, tag: &str) -> Value {
     })
 }
 
-/// Submission metadata with must-have triage and integrity signals, filterable by triage.,
-fn triage_op() -> Value {,
-    let mut operation = op(,
+/// Submission metadata with must-have triage and integrity signals, filterable by triage.
+fn triage_op() -> Value {
+    let mut operation = op(
         "List submission metadata, must-have triage, and integrity signals",
         "submissions:read",
         "submissions",
-    );,
-    operation["description"] = json!(,
-        "Each application carries `triage` ({status: no_criteria|meets|missing, criteria: [{kind, met, reason}]}) and `signals` ([{id, kind, severity: info|warn, explanation, status: open|reviewed|dismissed}]). Both assist a human reviewer: nothing is rejected, hidden, or ranked.",
-    );,
-    operation["parameters"] = json!([{,
+    );
+    operation["description"] = json!(
+        "Each application carries `triage` ({status: no_criteria|meets|missing, criteria: [{kind, met, reason}]}) and `signals` ([{id, kind, severity: info|warn, explanation, status: open|reviewed|dismissed}]). Both assist a human reviewer: nothing is rejected, hidden, or ranked."
+    );
+    operation["parameters"] = json!([{
         "name": "triage", "in": "query", "required": false,
         "schema": { "type": "string", "enum": ["all", "meets", "missing"], "default": "all" },
-        "description": "Narrow to applications that meet every must-have, or miss at least one.",
-    }]);,
-    operation,
-},
+        "description": "Narrow to applications that meet every must-have, or miss at least one."
+    }]);
+    operation
+}
 
 fn with_body(mut operation: Value, schema: Value) -> Value {
     operation["requestBody"] = json!({ "required": true, "content": { "application/json": { "schema": schema } } });
@@ -106,12 +106,10 @@ pub fn document() -> Value {
             "/requests/{id}/send": { "post": op("Send a role's secure link", "invitations:send", "roles") },
             "/requests/{id}/jd": { "post": op("Upload a job description (PDF or .docx)", "jd:write", "roles") },
             "/requests/{id}/nda": { "post": op("Upload an NDA (PDF or .docx)", "jd:write", "roles") },
-            "/requests/{id}/submissions": { "get": op("List submission metadata", "submissions:read", "submissions") },
-            "/submissions/{id}": { "patch": op("Move an application to a stage (shortlist or later needs active representation consent; 409 otherwise)", "submissions:write", "submissions") },
             "/requests/{id}/submissions": { "get": triage_op() },
-            "/submissions/{id}": { "patch": op("Move an application to a stage", "submissions:write", "submissions") }
+            "/submissions/{id}": { "patch": op("Move an application to a stage. Shortlist or later needs active representation consent (409 otherwise). Set holdCourtesy to delay a \"not progressing\" email by 24 hours", "submissions:write", "submissions") },
             "/match": { "post": op("Match opted-in candidates by opaque handle", "match:read", "matching") },
-            "/reports/recruiter": { "get": op("Recruiter pipeline report", "reports:read", "reports") },
+            "/reports/recruiter": { "get": op("Recruiter pipeline report, including candidates owed a response and reviewers holding things up", "reports:read", "reports") },
             "/me/profile": { "get": op("Read the discovery profile", "profile:read", "job seeker"), "patch": op("Update the discovery profile", "profile:write", "job seeker") },
             "/me/applications": { "get": op("List your applications", "applications:read", "job seeker") },
             "/me/documents": { "get": op("List career-document metadata", "documents:read", "job seeker") },

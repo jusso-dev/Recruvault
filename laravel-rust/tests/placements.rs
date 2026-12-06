@@ -110,9 +110,9 @@ async fn placed(recruiter: &User, candidate: Option<Uuid>) -> laravel::Result<Pl
     .scalar()
     .await?
     .expect("submission");
-    requests::set_submission_status(&ctx, submission_id, "placed").await?;
-    requests::set_submission_status(&ctx, submission_id, "follow_up").await?;
-    requests::set_submission_status(&ctx, submission_id, "placed").await?;
+    requests::set_submission_status(&ctx, submission_id, "placed", false).await?;
+    requests::set_submission_status(&ctx, submission_id, "follow_up", false).await?;
+    requests::set_submission_status(&ctx, submission_id, "placed", false).await?;
 
     let placement = Placement::query()
         .filter(Placement::submission_id.eq(submission_id))

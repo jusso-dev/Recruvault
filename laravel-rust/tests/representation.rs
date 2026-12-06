@@ -338,7 +338,7 @@ async fn an_expired_consent_blocks_progression(app: Application) -> laravel::Res
             .parse::<laravel::time::Timestamp>()
             .expect("date"),
     );
-    let blocked = requests::set_submission_status(&acme.ctx().await, submission.id, "offer")
+    let blocked = requests::set_submission_status(&acme.ctx().await, submission.id, "offer", false)
         .await
         .expect_err("blocked");
     assert_eq!(blocked.status().as_u16(), 409);

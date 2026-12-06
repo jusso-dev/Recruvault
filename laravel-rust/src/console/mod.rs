@@ -88,4 +88,12 @@ fn schedule(schedule: &mut Schedule) {
         .daily_at("21:45")
         .name("labour-hire-licence-reminders")
         .on_one_runner();
+
+    // Hourly, so a 24-hour hold on a "not progressing" email ends close to when it was promised...
+    schedule
+        .call(async || crate::jobs::courtesy::queue_courtesy_messages().await.map(|_| ()))
+        .hourly_at(23)
+        .name("courtesy-updates")
+        .without_overlapping_for(55.minutes())
+        .on_one_runner();
 }

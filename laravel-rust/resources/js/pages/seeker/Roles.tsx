@@ -66,7 +66,7 @@ interface Role {
     expiresAt: string | null;
     createdAt: string;
     saved: boolean;
-    response: { id: string; status: string; pricing?: SharedPricing | null } | null;
+    response: { id: string; status: string; lastUpdateAt: string | null; pricing?: SharedPricing | null } | null;
     rateSummary: RateSummary | null;
     matchScore: number | null;
 }
@@ -149,6 +149,12 @@ function RoleRow({ role: request }: { role: Role }) {
                     )}
                     {request.expiresAt && <span>Closes {new Date(request.expiresAt).toLocaleDateString('en-AU')}</span>}
                     {myResponse && <span>{applicationStatusLabel(myResponse.status)}</span>}
+                    {myResponse?.lastUpdateAt && (
+                        <span>
+                            {myResponse.status === 'declined' ? 'Not progressing' : 'Last update'} —{' '}
+                            {new Date(myResponse.lastUpdateAt).toLocaleDateString('en-AU')}
+                        </span>
+                    )}
                 </div>
                 {myResponse?.pricing && (
                     <div className="mt-2 max-w-xl rounded-md border border-stone-200 bg-stone-50 p-2 text-xs">

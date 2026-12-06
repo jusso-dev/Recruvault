@@ -3,6 +3,7 @@ import { ArrowUpRight, ChevronRight, CircleAlert, FilePlus2, Inbox } from 'lucid
 
 import { AppShell, type Shell } from '@/components/app-shell';
 import { PlacementAlerts } from '@/components/placement-alerts';
+import { CourtesyDashboard, type CourtesyOverview } from '@/components/courtesy';
 import { DistributionChart, MetricLedger, TrendChart, type DistributionItem } from '@/components/dashboard-visuals';
 import { RfqCountdownBadge, SlotsUsed, type RfqCountdown } from '@/components/rfq';
 import { Badge, ButtonLink, Card, CardContent, statusBadgeVariant } from '@/components/ui';
@@ -46,6 +47,7 @@ interface Props {
     showShared: boolean;
     roles: Role[];
     shared: Shared[];
+    courtesy: CourtesyOverview | null;
     activity: { start: string; value: number }[];
     metrics: {
         activeRoles: number;
@@ -75,6 +77,7 @@ export default function DashboardIndex({
     showShared,
     roles,
     shared,
+    courtesy,
     activity,
     metrics,
     distribution,
@@ -218,6 +221,8 @@ export default function DashboardIndex({
                         </Card>
                     </section>
                 )}
+
+                {courtesy && <CourtesyDashboard courtesy={courtesy} />}
 
                 {showShared && (
                     <section aria-labelledby="shared-heading">

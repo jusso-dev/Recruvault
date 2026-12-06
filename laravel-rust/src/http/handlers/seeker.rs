@@ -74,7 +74,7 @@ pub async fn overview(Authenticated(user): Authenticated<User>) -> laravel::Resu
             .filter_map(|r| r.try_get("consented_at").ok())
             .collect();
     let applications = db::query!(
-        "SELECT s.id, s.status, s.created_at, r.title, r.expires_at, o.name AS org_name
+        "SELECT s.id, CASE WHEN s.status = 'declined' AND EXISTS (SELECT 1 FROM courtesy_messages m WHERE m.submission_id = s.id AND m.kind = 'not_progressing' AND m.status = 'scheduled') THEN 'under_review' ELSE s.status END AS status, s.created_at, r.title, r.expires_at, o.name AS org_name
          FROM submissions s JOIN requests r ON r.id = s.request_id JOIN organisations o ON o.id = r.org_id
          WHERE s.candidate_account_id = {account} ORDER BY s.updated_at DESC"
     )
@@ -313,7 +313,13 @@ pub async fn roles(Authenticated(user): Authenticated<User>, Query(query): Query
             .await?,
         "request_id",
     );
-    let responses = db::query!("SELECT id, request_id, status FROM submissions WHERE candidate_account_id = {account}")
+    // A "not progressing" decision held for 24 hours stays undoable, so the seeker isn't shown it yet...
+    let responses = db::query!(
+        "SELECT s.id, s.request_id, CASE WHEN s.status = 'declined' AND EXISTS (SELECT 1 FROM courtesy_messages m WHERE m.submission_id = s.id AND m.kind = 'not_progressing' AND m.status = 'scheduled') THEN 'under_review' ELSE s.status END AS status, GREATEST(s.updated_at, COALESCE(s.submitted_at, s.created_at),
+                  COALESCE((SELECT max(m.sent_at) FROM courtesy_messages m WHERE m.submission_id = s.id AND m.status = 'sent'
+                              AND m.kind IN ('in_progress', 'not_progressing')), s.created_at)) AS last_update_at
+         FROM submissions s WHERE s.candidate_account_id = {account}"
+    )
         .select()
         .await?;
     let responded: HashSet<Uuid> = responses.iter().filter_map(|r| r.try_get("request_id").ok()).collect();
@@ -404,7 +410,11 @@ pub async fn roles(Authenticated(user): Authenticated<User>, Query(query): Query
             "saved": is_saved,
             "response": response.map(|s| {
                 let id = s.try_get::<Uuid>("id").ok();
-                json!({ "id": id, "status": s.try_get::<String>("status").ok(), "pricing": id.and_then(|id| pricing.get(&id)) })
+                json!({
+                    "id": id, "status": s.try_get::<String>("status").ok(),
+                    "lastUpdateAt": s.try_get::<Timestamp>("last_update_at").ok(),
+                    "pricing": id.and_then(|id| pricing.get(&id)),
+                })
             }),
             "rateSummary": response.and_then(|s| s.try_get::<Uuid>("id").ok()).and_then(|id| rate_summaries.get(&id)),
             "matchScore": matched.iter().find(|m| m.try_get::<Uuid>("request_id").ok() == Some(id)).and_then(|m| m.try_get::<i32>("match_score").ok()),

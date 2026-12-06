@@ -553,8 +553,8 @@ async fn stage_changes_record_the_human_decision_and_any_contributing_automation
     .insert()
     .await?;
 
-    requests::set_submission_status(&owner_ctx, alerted, "shortlisted").await?;
-    requests::set_submission_status(&owner_ctx, submissions[1].0, "shortlisted").await?;
+    requests::set_submission_status(&owner_ctx, alerted, "shortlisted", false).await?;
+    requests::set_submission_status(&owner_ctx, submissions[1].0, "shortlisted", false).await?;
 
     let metadata = async |submission: laravel::str::Uuid| -> laravel::Result<serde_json::Value> {
         let target = submission.to_string();

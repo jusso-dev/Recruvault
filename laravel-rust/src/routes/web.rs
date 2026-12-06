@@ -10,11 +10,12 @@ use crate::http::handlers::{
     verification, wallet,
 };
 use crate::http::handlers::{automation_disclosures, automation_register};
-use crate::http::handlers::{representation_consents, role_representation};
+use crate::http::handlers::{courtesy_settings, submission_feedback};
 use crate::http::handlers::{
     labour_hire_licences, placement_exports, placement_margin_steps, placement_shares, placements,
 };
 use crate::http::handlers::{must_haves, submission_signals};
+use crate::http::handlers::{representation_consents, role_representation};
 
 pub fn routes(route: &mut Router) {
     route.get("/", landing::show);
@@ -217,6 +218,8 @@ pub fn routes(route: &mut Router) {
             "/dashboard/submissions/{id}/signals/{signal}",
             submission_signals::update,
         );
+        route.put("/dashboard/settings/courtesy", courtesy_settings::update);
+        route.post("/dashboard/submissions/{id}/feedback", submission_feedback::store);
     });
 
     route

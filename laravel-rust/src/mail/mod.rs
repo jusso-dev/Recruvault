@@ -164,7 +164,7 @@ pub async fn send(email: Email) -> laravel::Result<Option<String>> {
     Ok(sent.id().map(str::to_owned))
 }
 
-async fn is_suppressed(email: &str) -> laravel::Result<bool> {
+pub async fn is_suppressed(email: &str) -> laravel::Result<bool> {
     let email = email.to_lowercase();
     Ok(db::query!("SELECT 1 FROM suppressions WHERE email = {email}")
         .select_one()

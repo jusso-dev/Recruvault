@@ -178,6 +178,14 @@ pub static REGISTRY: &[SystemProcess] = &[
 /// Automation that touches personal information but makes no decision about a person.
 pub static NOT_DECISIONS: &[(&str, &str)] = &[
     (
+        "job:courtesy.send-message",
+        "Sends a courtesy update (still in progress, or not progressing after a recruiter declined) and reminds reviewers to respond. It reports a decision a person already made, or prompts a person to make one; it decides nothing itself.",
+    ),
+    (
+        "schedule:courtesy-updates",
+        "Finds stalled applications, held decline messages and overdue reviewers for the courtesy messages above.",
+    ),
+    (
         "job:placements.margin-step-reminder",
         "Reminds the recruiter that a margin change they scheduled is due. It decides nothing about the contractor.",
     ),

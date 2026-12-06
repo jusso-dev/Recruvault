@@ -114,6 +114,7 @@ async fn apply(
             nda: false,
             nda_document_id: None,
             wallet_items_used: Vec::new(),
+            representation: None,
         },
     )
     .await

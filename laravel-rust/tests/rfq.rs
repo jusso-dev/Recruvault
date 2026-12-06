@@ -572,7 +572,7 @@ async fn the_response_pack_prints_signed_off_candidates_up_to_the_cap(app: Appli
     };
     let sub = submission(role, "jane@example.com").await?;
     let waiting = submission(role, "other@example.com").await?;
-    requests::set_submission_status(&c, sub, "shortlisted").await?;
+    requests::set_submission_status(&c, sub, "shortlisted", false).await?;
     rfq::save_response(&c, &v, sub, first, "Ran <b>forums</b>.", rfq::Authorship::Human).await?;
     rfq::sign_off(&c, sub, first, "Rae Recruiter").await?;
     rfq::save_response(&c, &v, sub, second, "Unsigned draft text.", rfq::Authorship::AiAssisted).await?;

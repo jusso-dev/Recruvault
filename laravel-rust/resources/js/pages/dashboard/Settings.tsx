@@ -2,6 +2,7 @@ import { ActionForm } from '@/components/action-form';
 import { ApiKeysManager, type ApiKeyRow } from '@/components/api-keys-manager';
 import { AppShell, type Shell } from '@/components/app-shell';
 import { BackupSettings, type BackupConfig, type BackupRun } from '@/components/backup-settings';
+import { CourtesySettingsCard, type CourtesySettings } from '@/components/courtesy';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Label, Select } from '@/components/ui';
 
 interface Props {
@@ -21,6 +22,7 @@ interface Props {
     backup: { config: BackupConfig | null; runs: BackupRun[] } | null;
     canManageApi: boolean;
     keys: ApiKeyRow[];
+    courtesy: CourtesySettings;
 }
 
 export default function Settings({
@@ -33,6 +35,7 @@ export default function Settings({
     backup,
     canManageApi,
     keys,
+    courtesy,
 }: Props) {
     return (
         <AppShell title="Organisation settings" shell={shell}>
@@ -261,6 +264,8 @@ export default function Settings({
                         </p>
                     </CardContent>
                 </Card>
+
+                <CourtesySettingsCard settings={courtesy} />
 
                 {backup && (
                     <Card>

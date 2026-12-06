@@ -509,6 +509,26 @@ pub fn add_talent_pool(report: &mut Value, pool: &crate::domain::talent_pool::Me
     );
 }
 
+/// Adds the courtesy guarantee's view to a built report: candidates owed a response and
+/// reviewers holding things up, with business-day ages.
+pub fn add_courtesy(report: &mut Value, courtesy: &crate::domain::courtesy::Overview) {
+    report["summary"]["candidatesOwedResponse"] = json!(courtesy.owed.len());
+    report["summary"]["reviewersOverdue"] = json!(courtesy.waiting.iter().filter(|w| w.overdue).count());
+    report["courtesy"] = json!({
+        "guaranteeEnabled": courtesy.guarantee_enabled,
+        "candidateDeadlineBusinessDays": courtesy.candidate_deadline_days,
+        "reviewerDeadlineBusinessDays": courtesy.reviewer_deadline_days,
+        "candidatesOwedResponse": courtesy.owed,
+        "waitingOnReviewers": courtesy.waiting,
+    });
+    report["definitions"]["candidatesOwedResponse"] = json!(
+        "Submitted applications with no stage change for at least the candidate deadline in business days (weekends excluded, public holidays not), and no courtesy update sent since, or any such application while the guarantee is off."
+    );
+    report["definitions"]["waitingOnReviewers"] = json!(
+        "Applications shared with a reviewer who has neither opened them nor recorded a recommendation. Ages are in business days since sharing."
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
