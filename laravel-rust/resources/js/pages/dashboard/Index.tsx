@@ -2,9 +2,13 @@ import { Link } from '@inertiajs/react';
 import { ArrowUpRight, ChevronRight, CircleAlert, FilePlus2, Inbox } from 'lucide-react';
 
 import { AppShell, type Shell } from '@/components/app-shell';
+import { PlacementAlerts } from '@/components/placement-alerts';
+import { CourtesyDashboard, type CourtesyOverview } from '@/components/courtesy';
 import { DistributionChart, MetricLedger, TrendChart, type DistributionItem } from '@/components/dashboard-visuals';
+import { RfqCountdownBadge, SlotsUsed, type RfqCountdown } from '@/components/rfq';
 import { Badge, ButtonLink, Card, CardContent, statusBadgeVariant } from '@/components/ui';
 import { applicationStatusLabel } from '@/lib/application-status';
+import type { PlacementAlerts as PlacementAlertsData } from '@/lib/placements';
 
 const DOT: Record<string, string> = {
     green: 'bg-emerald-500',
@@ -39,9 +43,11 @@ interface Props {
     orgName: string;
     canCreate: boolean;
     canAudit: boolean;
+    placementAlerts: PlacementAlertsData;
     showShared: boolean;
     roles: Role[];
     shared: Shared[];
+    courtesy: CourtesyOverview | null;
     activity: { start: string; value: number }[];
     metrics: {
         activeRoles: number;
@@ -51,6 +57,14 @@ interface Props {
         closingSoon: number;
     };
     distribution: DistributionItem[];
+    openRfqs: {
+        id: string;
+        title: string;
+        buyerAgency: string | null;
+        maxCandidates: number;
+        slotsUsed: number;
+        countdown: RfqCountdown | null;
+    }[];
 }
 
 export default function DashboardIndex({
@@ -59,12 +73,15 @@ export default function DashboardIndex({
     orgName,
     canCreate,
     canAudit,
+    placementAlerts,
     showShared,
     roles,
     shared,
+    courtesy,
     activity,
     metrics,
     distribution,
+    openRfqs,
 }: Props) {
     const points = activity.map((week) => ({
         label: new Date(week.start).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }),
@@ -98,6 +115,8 @@ export default function DashboardIndex({
                         </ButtonLink>
                     )}
                 </header>
+
+                <PlacementAlerts alerts={placementAlerts} />
 
                 <MetricLedger
                     items={[
@@ -160,6 +179,50 @@ export default function DashboardIndex({
                         </CardContent>
                     </Card>
                 </section>
+
+                {openRfqs.length > 0 && (
+                    <section aria-labelledby="rfq-heading">
+                        <div className="mb-3">
+                            <h2 id="rfq-heading" className="text-base font-semibold text-stone-950">
+                                Open RFQs
+                            </h2>
+                            <p className="mt-0.5 text-sm text-stone-500">
+                                BuyICT and panel RFQs, soonest closing first. Times are Canberra time.
+                            </p>
+                        </div>
+                        <Card className="overflow-hidden">
+                            <ul className="divide-y divide-stone-100">
+                                {openRfqs.map((item) => (
+                                    <li key={item.id}>
+                                        <Link
+                                            href={`/dashboard/requests/${item.id}`}
+                                            className="flex flex-col gap-2 px-5 py-3 transition-colors hover:bg-stone-50 focus-visible:bg-stone-50 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-accent md:flex-row md:items-center md:justify-between"
+                                        >
+                                            <div className="min-w-0">
+                                                <p className="truncate text-sm font-semibold text-stone-900">
+                                                    {item.title}
+                                                </p>
+                                                <p className="mt-0.5 truncate text-xs text-stone-500">
+                                                    {item.buyerAgency ?? 'Buyer agency not set'}
+                                                </p>
+                                            </div>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                {item.countdown ? (
+                                                    <RfqCountdownBadge countdown={item.countdown} />
+                                                ) : (
+                                                    <Badge>No closing time set</Badge>
+                                                )}
+                                                <SlotsUsed used={item.slotsUsed} max={item.maxCandidates} />
+                                            </div>
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        </Card>
+                    </section>
+                )}
+
+                {courtesy && <CourtesyDashboard courtesy={courtesy} />}
 
                 {showShared && (
                     <section aria-labelledby="shared-heading">

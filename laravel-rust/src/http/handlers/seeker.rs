@@ -74,7 +74,7 @@ pub async fn overview(Authenticated(user): Authenticated<User>) -> laravel::Resu
             .filter_map(|r| r.try_get("consented_at").ok())
             .collect();
     let applications = db::query!(
-        "SELECT s.id, s.status, s.created_at, r.title, r.expires_at, o.name AS org_name
+        "SELECT s.id, CASE WHEN s.status = 'declined' AND EXISTS (SELECT 1 FROM courtesy_messages m WHERE m.submission_id = s.id AND m.kind = 'not_progressing' AND m.status = 'scheduled') THEN 'under_review' ELSE s.status END AS status, s.created_at, r.title, r.expires_at, o.name AS org_name
          FROM submissions s JOIN requests r ON r.id = s.request_id JOIN organisations o ON o.id = r.org_id
          WHERE s.candidate_account_id = {account} ORDER BY s.updated_at DESC"
     )
@@ -114,6 +114,18 @@ pub async fn overview(Authenticated(user): Authenticated<User>) -> laravel::Resu
         })
         .collect::<laravel::Result<Vec<_>>>()?;
 
+    let decision_orgs = db::query!(
+        "SELECT DISTINCT o.id, o.name FROM submissions s JOIN requests r ON r.id = s.request_id
+         JOIN organisations o ON o.id = r.org_id WHERE s.candidate_account_id = {account} ORDER BY o.name"
+    )
+    .select()
+    .await?;
+    let mut decision_notices = Vec::new();
+    for row in &decision_orgs {
+        let notice = crate::domain::automation_register::candidate_notice(row.try_get("id")?).await?;
+        decision_notices.push(json!({ "orgName": row.try_get::<String>("name")?, "automation": notice.automation }));
+    }
+
     Ok(inertia::render(
         "seeker/Overview",
         props! {
@@ -142,6 +154,9 @@ pub async fn overview(Authenticated(user): Authenticated<User>) -> laravel::Resu
                 { "label": "Placed", "value": count(&["placed"]), "tone": "placed" },
             ]),
             recent => recent,
+            representations => crate::domain::representation::for_candidate(&ctx, user.email_verified).await?,
+            decisionNotices => decision_notices,
+            talentPool => crate::http::handlers::talent_pool::seeker_props(account).await?,
         },
     ))
 }
@@ -181,6 +196,7 @@ pub async fn wallet(Authenticated(user): Authenticated<User>) -> laravel::Result
 
     let (ctx, vault) = guards::require_unlocked_candidate(Some(&user)).await?;
     let account = ctx.candidate_account_id;
+    let clearance = crate::domain::clearance::load(account, vault.crk.clone()).await?;
     let material = KeyMaterial::crk(vault.crk);
     let types: Vec<Value> = wallet_item_types()
         .filter_map(|f| Some(json!({ "type": f.wallet_type?, "label": f.label })))
@@ -257,7 +273,10 @@ pub async fn wallet(Authenticated(user): Authenticated<User>) -> laravel::Result
 
     Ok(inertia::render(
         "seeker/Wallet",
-        props! { shell => shell::seeker(&ctx), items => items, types => types, shares => shares, profile => profile },
+        props! {
+            shell => shell::seeker(&ctx), items => items, types => types, shares => shares, profile => profile,
+            clearance => clearance,
+        },
     ))
 }
 
@@ -294,12 +313,20 @@ pub async fn roles(Authenticated(user): Authenticated<User>, Query(query): Query
             .await?,
         "request_id",
     );
-    let responses = db::query!("SELECT id, request_id, status FROM submissions WHERE candidate_account_id = {account}")
+    // A "not progressing" decision held for 24 hours stays undoable, so the seeker isn't shown it yet...
+    let responses = db::query!(
+        "SELECT s.id, s.request_id, CASE WHEN s.status = 'declined' AND EXISTS (SELECT 1 FROM courtesy_messages m WHERE m.submission_id = s.id AND m.kind = 'not_progressing' AND m.status = 'scheduled') THEN 'under_review' ELSE s.status END AS status, GREATEST(s.updated_at, COALESCE(s.submitted_at, s.created_at),
+                  COALESCE((SELECT max(m.sent_at) FROM courtesy_messages m WHERE m.submission_id = s.id AND m.status = 'sent'
+                              AND m.kind IN ('in_progress', 'not_progressing')), s.created_at)) AS last_update_at,
+                  EXISTS (SELECT 1 FROM reference_requests rr WHERE rr.submission_id = s.id) AS references_requested
+         FROM submissions s WHERE s.candidate_account_id = {account}"
+    )
         .select()
         .await?;
     let responded: HashSet<Uuid> = responses.iter().filter_map(|r| r.try_get("request_id").ok()).collect();
+    let pricing = crate::domain::rfq::shared_with_candidate(account).await?;
     let invited = ids(
-        db::query!("SELECT request_id FROM access_tokens WHERE recipient_email = {email}")
+        db::query!("SELECT request_id FROM access_tokens WHERE recipient_email = {email} AND purpose = 'request_link'")
             .select()
             .await?,
         "request_id",
@@ -332,6 +359,7 @@ pub async fn roles(Authenticated(user): Authenticated<User>, Query(query): Query
     let minimum: i64 = query.min_salary.as_deref().and_then(|s| s.parse().ok()).unwrap_or(0);
     let sort = query.sort.clone().unwrap_or_else(|| "recent".into());
 
+    let rate_summaries = crate::domain::placements::contractor_summaries(account).await?;
     let mut locations: Vec<String> = Vec::new();
     let mut roles: Vec<Value> = Vec::new();
     for r in &rows {
@@ -381,7 +409,16 @@ pub async fn roles(Authenticated(user): Authenticated<User>, Query(query): Query
             "skills": skills, "status": r.try_get::<String>("status")?,
             "expiresAt": r.try_get::<Option<Timestamp>>("expires_at")?, "createdAt": r.try_get::<Timestamp>("created_at")?,
             "saved": is_saved,
-            "response": response.map(|s| json!({ "id": s.try_get::<Uuid>("id").ok(), "status": s.try_get::<String>("status").ok() })),
+            "response": response.map(|s| {
+                let id = s.try_get::<Uuid>("id").ok();
+                json!({
+                    "id": id, "status": s.try_get::<String>("status").ok(),
+                    "lastUpdateAt": s.try_get::<Timestamp>("last_update_at").ok(),
+                    "pricing": id.and_then(|id| pricing.get(&id)),
+                    "referencesRequested": s.try_get::<bool>("references_requested").unwrap_or(false),
+                })
+            }),
+            "rateSummary": response.and_then(|s| s.try_get::<Uuid>("id").ok()).and_then(|id| rate_summaries.get(&id)),
             "matchScore": matched.iter().find(|m| m.try_get::<Uuid>("request_id").ok() == Some(id)).and_then(|m| m.try_get::<i32>("match_score").ok()),
         }));
     }
@@ -450,6 +487,8 @@ pub async fn roles(Authenticated(user): Authenticated<User>, Query(query): Query
                 "q": query.q.unwrap_or_default(), "location": location, "employment": employment,
                 "view": view, "minSalary": query.min_salary.unwrap_or_default(), "sort": sort,
             }),
+            representations => crate::domain::representation::for_candidate(&ctx, user.email_verified).await?,
+            talentPool => crate::http::handlers::talent_pool::seeker_props(account).await?,
         },
     ))
 }

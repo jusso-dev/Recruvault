@@ -2,7 +2,9 @@
 //! links only to the Recruvault domain, and OTP mail says plainly that Recruvault never asks for
 //! the code. Every HTML email carries a text alternative, and hard-bounced addresses are skipped.
 
+pub mod references;
 pub mod resend_domains;
+pub mod timesheets;
 
 use laravel::db;
 use laravel::mail::{self, Address, Mailable, Message};
@@ -164,7 +166,7 @@ pub async fn send(email: Email) -> laravel::Result<Option<String>> {
     Ok(sent.id().map(str::to_owned))
 }
 
-async fn is_suppressed(email: &str) -> laravel::Result<bool> {
+pub async fn is_suppressed(email: &str) -> laravel::Result<bool> {
     let email = email.to_lowercase();
     Ok(db::query!("SELECT 1 FROM suppressions WHERE email = {email}")
         .select_one()
@@ -448,6 +450,24 @@ pub fn expiry_reminder(to: &str, org: &OrgSender, request_title: &str, link: &st
         ),
         cta_label: Some("Open secure request".into()),
         cta_url: Some(link.to_owned()),
+        ..Email::default()
+    }
+}
+
+pub fn talent_pool_renewal(to: &str, org: &OrgSender, link: &str, expires_at: Timestamp) -> Email {
+    let org_name = escape(&org.org_name);
+    Email {
+        to: to.to_owned(),
+        from: Some(from_address(Some(org))),
+        subject: format!("Stay in {}'s talent pool?", org.org_name),
+        heading: format!("Keep {org_name} able to contact you?"),
+        body: format!(
+            "You asked {org_name} to keep you in mind for future roles. That permission ends on {}. Renew it for another 12 months with one click, or do nothing and it lapses on its own. {org_name} only ever sees the skills, locations, clearance level and availability you chose to share.",
+            date_string(expires_at)
+        ),
+        cta_label: Some("Renew for 12 months".into()),
+        cta_url: Some(link.to_owned()),
+        footer_note: Some("You can withdraw this permission at any time from Applications in your Recruvault account. Links in Recruvault emails only ever point to your Recruvault domain.".into()),
         ..Email::default()
     }
 }

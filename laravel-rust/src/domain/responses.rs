@@ -13,8 +13,10 @@ use crate::documents::envelope::{self, Protect, Wrap};
 use crate::documents::scan;
 use crate::documents::storage::Scope;
 use crate::domain::fields::{UPLOAD_MAX_BYTES, allowed_types_for_field};
+use crate::domain::representation::{self, Candidate};
+use crate::domain::signals;
 use crate::http::RequestMeta;
-use crate::jobs::NotifySubmissionReceived;
+use crate::jobs::{ComputeSubmissionSignals, NotifySubmissionReceived};
 use crate::mail::{self, OrgSender};
 use crate::models::{AccessToken, ActorType, FieldType, JobRequest, Organisation, RequestField, RequestStatus};
 
@@ -38,6 +40,7 @@ pub struct Response {
     pub nda: bool,
     pub nda_document_id: Option<Uuid>,
     pub wallet_items_used: Vec<Uuid>,
+    pub representation: Option<representation::Grant>,
 }
 
 pub async fn fields_for(request_id: Uuid) -> laravel::Result<Vec<RequestField>> {
@@ -161,6 +164,26 @@ pub async fn submit(
         }
     }
 
+    let candidate = Candidate {
+        account_id: candidate_account_id,
+        email: Some(&token.recipient_email),
+    };
+    let representation = match (representation::is_required(&request), response.representation.take()) {
+        (false, _) => None,
+        (true, None) => {
+            return Err(reject(
+                "You must give this organisation the right to represent you for this role to continue.",
+            ));
+        }
+        (true, Some(grant)) => {
+            let duplicates = representation::prepare(&request, &candidate, &grant).await?;
+            Some((grant, duplicates))
+        }
+    };
+    let org = Organisation::find(request.org_id)
+        .await?
+        .ok_or_else(|| laravel::Error::msg("Organisation missing."))?;
+
     let fields = fields_for(request.id).await?;
     let (values, uploads) = prepare(&fields, &mut response)?;
 
@@ -182,6 +205,22 @@ pub async fn submit(
         .ok_or_else(|| reject("This organisation has not finished encryption setup."))?;
     let meta = RequestMeta::current();
 
+    // Keyed fingerprints for integrity signals, taken while the plaintext is in hand...
+    let resume_field = fields.iter().find(|f| f.name == "resume").map(|f| f.id);
+    let prints = signals::fingerprints(
+        request.org_id,
+        signals::Identity {
+            candidate_account_id,
+            link_email: &token.recipient_email,
+            link_phone: token.recipient_phone.as_deref(),
+            resume: uploads
+                .iter()
+                .find(|u| Some(u.field_id) == resume_field)
+                .map(|u| u.bytes.as_slice()),
+        },
+    )
+    .await?;
+
     let mut stored: Vec<(String, Uuid)> = Vec::new();
     let mut documents = Vec::new();
     let committed = async {
@@ -202,6 +241,7 @@ pub async fn submit(
             documents.push((upload, protected.document_id, protected.storage_key, protected.dek_id, protected.envelope_version));
         }
 
+        let mut representation = representation;
         db::transaction(async |_| {
             let (token_id, at) = (token.id, now());
             // Consume first, with a race guard, so a double submit can't create two...
@@ -280,17 +320,29 @@ pub async fn submit(
                 }
             }
 
+            let granted = match representation.take() {
+                Some((grant, duplicates)) => {
+                    Some(representation::insert(&request, &org.name, submission_id, &candidate, &grant, duplicates).await?)
+                }
+                None => None,
+            };
+
+            if let Some(owner) = candidate_account_id {
+                crate::domain::clearance::snapshot_for_submission(owner, submission_id).await?;
+            }
             db::query!("UPDATE deliveries SET status = 'submitted', updated_at = {at} WHERE access_token_id = {token_id}").update().await?;
             NotifySubmissionReceived { submission_id }.dispatch().await?;
+            signals::store_fingerprints(submission_id, org_id, &prints).await?;
+            ComputeSubmissionSignals { submission_id }.dispatch().await?;
 
-            Ok(Some(submission_id))
+            Ok(Some((submission_id, granted)))
         })
         .await
     }
     .await;
 
-    let submission_id = match committed {
-        Ok(Some(id)) => id,
+    let (submission_id, granted) = match committed {
+        Ok(Some(committed)) => committed,
         Ok(None) => {
             envelope::discard(&stored, Some(&request.org_id.to_string())).await?;
             return Err(reject("This request has already been completed."));
@@ -319,10 +371,10 @@ pub async fn submit(
         .meta(&meta),
     )
     .await?;
+    if let Some(granted) = granted {
+        representation::after_grant(granted, &request, (actor, &actor_id), &meta).await?;
+    }
 
-    let org = Organisation::find(request.org_id)
-        .await?
-        .ok_or_else(|| laravel::Error::msg("Organisation missing."))?;
     mail::send(mail::submission_received(
         &token.recipient_email,
         &OrgSender::of(&org),

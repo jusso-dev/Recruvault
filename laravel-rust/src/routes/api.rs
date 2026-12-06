@@ -4,7 +4,9 @@ use laravel::prelude::*;
 use laravel::session::StartSession;
 use serde_json::json;
 
-use crate::http::handlers::{api_documents, api_v1, health, webhooks};
+use crate::http::handlers::{
+    api_clearance, api_documents, api_placements, api_timesheets, api_v1, health, rfq, webhooks,
+};
 
 pub fn routes(route: &mut Router) {
     route.get("/health", health::show);
@@ -43,6 +45,29 @@ pub fn routes(route: &mut Router) {
             route.patch("/submissions/{id}", api_v1::update_submission);
             route.post("/match", api_v1::match_candidates);
             route.get("/reports/recruiter", api_v1::recruiter_report);
+            route.get("/automation-register", api_v1::automation_register);
+            route.get("/requests/{id}/rfq", rfq::api::show);
+            route.put("/requests/{id}/rfq", rfq::api::update);
+            route.get("/submissions/{id}/pricing", rfq::api::show_pricing);
+            route.put("/submissions/{id}/pricing", rfq::api::update_pricing);
+            route.get("/requests/{id}/pool-suggestions", api_v1::pool_suggestions);
+            route.get("/me/talent-pool", api_v1::my_talent_pool);
+            route.get("/me/clearance", api_clearance::show);
+            route.put("/me/clearance", api_clearance::update);
+            route.get("/requests/{id}/clearance", api_clearance::show_requirement);
+            route.put("/requests/{id}/clearance", api_clearance::update_requirement);
+            route.get("/placements", api_placements::index);
+            route.get("/placements/{id}", api_placements::show);
+            route.patch("/placements/{id}", api_placements::update);
+            route.post("/placements/{id}/margin-steps", api_placements::store_step);
+            route.patch("/margin-steps/{id}", api_placements::update_step);
+            route.get("/submissions/{id}/signals", api_v1::submission_signals);
+            route.patch("/submissions/{id}/signals/{signal}", api_v1::update_submission_signal);
+            route.get("/submissions/{id}/references", api_v1::submission_references);
+            route.get("/timesheets", api_timesheets::index);
+            route.get("/me/timesheets", api_timesheets::my_index);
+            route.put("/me/timesheets/{setup}/{period}", api_timesheets::my_store);
+            route.post("/me/timesheets/{setup}/{period}/submit", api_timesheets::my_submit);
         });
 
     route.fallback(async || (StatusCode::NOT_FOUND, Json(json!({ "error": "Not found." }))));

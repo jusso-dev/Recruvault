@@ -15,7 +15,7 @@ use crate::domain::fields::{
 use crate::domain::review::{assert_submission_access, can_manage_request};
 use crate::domain::tokens::delivery_link_token;
 use crate::http::RequestMeta;
-use crate::jobs::{DeliverRequest, NotifyMatchingSeekers};
+use crate::jobs::{DeliverRequest, NotifyMatchingSeekers, RefreshPoolSuggestions};
 use crate::models::{ActorType, JobRequest, ViewMode};
 
 const DEFAULT_LINK_TTL: SignedDuration = SignedDuration::from_hours(14 * 24);
@@ -47,6 +47,9 @@ pub struct NewRequest {
     pub field_keys: Vec<String>,
     /// Adds resume and cover letter unless explicitly `false`.
     pub include_defaults: Option<bool>,
+    pub opportunity_ref: Option<String>,
+    #[serde(default)]
+    pub representation_required: bool,
 }
 
 fn validate(input: &NewRequest) -> laravel::Result<(String, Vec<String>, BTreeSet<String>)> {
@@ -99,6 +102,7 @@ fn validate(input: &NewRequest) -> laravel::Result<(String, Vec<String>, BTreeSe
 
 pub async fn create(ctx: &OrgContext, input: NewRequest) -> laravel::Result<Uuid> {
     let (title, skills, keys) = validate(&input)?;
+    let opportunity_ref = crate::domain::representation::normalise_ref(input.opportunity_ref.as_deref())?;
     let listed = input.listed;
     let jd_view_mode = input.jd_view_mode.unwrap_or(ViewMode::ViewOnly);
 
@@ -121,6 +125,8 @@ pub async fn create(ctx: &OrgContext, input: NewRequest) -> laravel::Result<Uuid
             consent_required: true,
             consent_purpose: input.consent_purpose.clone(),
             jd_view_mode,
+            opportunity_ref: opportunity_ref.clone(),
+            representation_required: input.representation_required,
         })
         .await?;
 
@@ -140,6 +146,7 @@ pub async fn create(ctx: &OrgContext, input: NewRequest) -> laravel::Result<Uuid
         if listed && !skills.is_empty() {
             NotifyMatchingSeekers { request_id: request.id }.dispatch().await?;
         }
+        RefreshPoolSuggestions { request_id: request.id }.dispatch().await?;
         Ok(request.id)
     })
     .await?;
@@ -329,9 +336,14 @@ pub async fn set_status(ctx: &OrgContext, request_id: Uuid, status: &str) -> lar
         request.expires_at
     };
 
-    db::query!("UPDATE requests SET status = {status}, closed_at = {closed_at}, expires_at = {expires_at} WHERE id = {request_id}")
-        .update()
-        .await?;
+    db::transaction(async |_| {
+        db::query!("UPDATE requests SET status = {status}, closed_at = {closed_at}, expires_at = {expires_at} WHERE id = {request_id}")
+            .update()
+            .await?;
+        RefreshPoolSuggestions { request_id }.dispatch().await?;
+        Ok(())
+    })
+    .await?;
 
     audit::record(
         Entry::new(
@@ -348,8 +360,14 @@ pub async fn set_status(ctx: &OrgContext, request_id: Uuid, status: &str) -> lar
 }
 
 /// Moves an application to a recruiter stage. Writing is never broader than reading: the same
-/// ownership and share gate applies.
-pub async fn set_submission_status(ctx: &OrgContext, submission_id: Uuid, status: &str) -> laravel::Result<Uuid> {
+/// ownership and share gate applies. `hold_courtesy` delays a "not progressing" email by 24 hours
+/// so the decision can still be undone.
+pub async fn set_submission_status(
+    ctx: &OrgContext,
+    submission_id: Uuid,
+    status: &str,
+    hold_courtesy: bool,
+) -> laravel::Result<Uuid> {
     if !fields::RECRUITER_APPLICATION_STATUSES.contains(&status) {
         return Err(bad("Invalid status."));
     }
@@ -361,12 +379,23 @@ pub async fn set_submission_status(ctx: &OrgContext, submission_id: Uuid, status
     if submission.status == crate::models::SubmissionStatus::Withdrawn {
         return Err(laravel::abort_with(409, "This application was withdrawn."));
     }
+    crate::domain::representation::guard_progression(ctx, &submission, &request, status).await?;
 
     let now: Timestamp = laravel::now().into();
-    db::query!("UPDATE submissions SET status = {status}, updated_at = {now} WHERE id = {submission_id}")
-        .update()
-        .await?;
+    db::transaction(async |_| {
+        crate::domain::rfq::assert_slot_available(request.id, submission_id, status).await?;
+        db::query!("UPDATE submissions SET status = {status}, updated_at = {now} WHERE id = {submission_id}")
+            .update()
+            .await?;
+        Ok(())
+    })
+    .await?;
+    if status == "placed" {
+        crate::domain::placements::open_for_submission(ctx, request.org_id, submission_id).await?;
+    }
 
+    let contributors =
+        crate::domain::automation::contributors_to_submission(request.id, submission.candidate_account_id).await?;
     audit::record(
         Entry::new(
             ActorType::OrgUser,
@@ -376,9 +405,15 @@ pub async fn set_submission_status(ctx: &OrgContext, submission_id: Uuid, status
             Some(&submission_id.to_string()),
         )
         .org(ctx.org_id)
-        .meta(&RequestMeta::current()),
+        .meta(&RequestMeta::current())
+        .metadata(crate::domain::automation::human_decision(
+            &ctx.user_id,
+            status,
+            &contributors,
+        )),
     )
     .await?;
+    crate::domain::courtesy::stage_changed(ctx, &submission, status, hold_courtesy).await?;
 
     Ok(request.id)
 }
@@ -457,11 +492,15 @@ pub async fn revoke_link(ctx: &OrgContext, access_token_id: Uuid) -> laravel::Re
     let org = ctx.org_id;
     let row = db::query!(
         "SELECT t.consumed_at IS NOT NULL AS consumed, t.revoked_at IS NOT NULL AS revoked, t.request_id, r.created_by
-         FROM access_tokens t JOIN requests r ON r.id = t.request_id WHERE t.id = {access_token_id} AND r.org_id = {org}"
+         FROM access_tokens t JOIN requests r ON r.id = t.request_id
+         WHERE t.id = {access_token_id} AND r.org_id = {org} AND t.purpose = 'request_link'"
     )
     .select_one()
     .await?
-    .filter(|r| r.try_get::<String>("created_by").is_ok_and(|by| can_manage_request(ctx, &by)))
+    .filter(|r| {
+        r.try_get::<String>("created_by")
+            .is_ok_and(|by| can_manage_request(ctx, &by))
+    })
     .ok_or_else(|| laravel::abort_with(404, "Link not found."))?;
     if row.try_get::<bool>("consumed")? {
         return Err(laravel::abort_with(409, "This link has already been completed."));

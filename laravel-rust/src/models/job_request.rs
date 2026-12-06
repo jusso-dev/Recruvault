@@ -39,4 +39,10 @@ pub struct JobRequest {
     pub salary_period: Option<String>,
     #[default]
     pub skills: Json<Vec<String>>,
+    pub opportunity_ref: Option<String>,
+    #[default]
+    pub representation_required: bool,
+    pub clearance_required: Option<String>,
+    #[default]
+    pub clearance_sponsor: String,
 }

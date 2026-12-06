@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 pub enum TokenPurpose {
     RequestLink,
+    RefereeLink,
+    TimesheetApproval,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -21,6 +23,7 @@ pub enum ActorType {
 pub enum ConsentType {
     Collection,
     Nda,
+    Referee,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]

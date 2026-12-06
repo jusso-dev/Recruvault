@@ -2,10 +2,24 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::{PreventRequestForgery, Throttle, ValidateSignature};
 use laravel::prelude::*;
 
+use crate::http::handlers::clearance;
+use crate::http::handlers::talent_pool;
 use crate::http::handlers::{
     api_keys, audit_trail, backups, dashboard, documents, exports, integrations, job_alerts, landing, links,
-    magic_links, organisations, passkeys, passwords, registrations, roles, seeker, sessions, submissions, vault,
+    magic_links, organisations, passkeys, passwords, registrations, rfq, roles, seeker, sessions, submissions, vault,
     verification, wallet,
+};
+use crate::http::handlers::{automation_disclosures, automation_register};
+use crate::http::handlers::{courtesy_settings, submission_feedback};
+use crate::http::handlers::{
+    labour_hire_licences, placement_exports, placement_margin_steps, placement_shares, placements,
+};
+use crate::http::handlers::{must_haves, submission_signals};
+use crate::http::handlers::{referee_links, referees, reference_requests, reference_templates};
+use crate::http::handlers::{representation_consents, role_representation};
+use crate::http::handlers::{
+    timesheet_approvals, timesheet_board, timesheet_exports, timesheet_reminders, timesheet_revisions,
+    timesheet_setups, timesheet_submissions, timesheets,
 };
 
 pub fn routes(route: &mut Router) {
@@ -35,10 +49,29 @@ pub fn routes(route: &mut Router) {
     route.post("/r/{token}/draft", links::save_draft);
     route.get("/r/{token}/done", links::done);
 
+    route.get("/ref/done", referee_links::done);
+    route.get("/ref/{token}", referee_links::show);
+    route.post("/ref/{token}/code", referee_links::send_code);
+    route.post("/ref/{token}/verify", referee_links::verify);
+    route.get("/ref/{token}/respond", referee_links::respond);
+    route.post("/ref/{token}/respond", referee_links::submit);
+    route.post("/ref/{token}/decline", referee_links::decline);
+    route.get("/t/{token}", timesheet_approvals::show);
+    route.post("/t/{token}", timesheet_approvals::update);
+
     route.get("/setup", organisations::setup_page);
     route.get("/documents/{id}/view", documents::show);
     route.get("/account-deleted", wallet::deleted);
     route.get("/invite/{token}", organisations::invitation_page);
+
+    // The emailed one-click renewal: the signature is the proof, so no sign-in is needed.
+    route
+        .get("/talent-pool/{id}/renew", talent_pool::renewal_page)
+        .middleware(ValidateSignature);
+    route
+        .post("/talent-pool/{id}/renew", talent_pool::renew)
+        .middleware(ValidateSignature)
+        .middleware(Throttle::per_minute(10).bucket("talent-pool-renew"));
 
     route
         .get("/magic-link", magic_links::show)
@@ -135,6 +168,92 @@ pub fn routes(route: &mut Router) {
         route.post("/vault/rotate", vault::rotate);
         route.post("/vault/rotate/cancel", vault::cancel_rotation);
         route.post("/vault/legacy-migration", vault::migrate_legacy);
+
+        route.patch("/dashboard/requests/{id}/representation", role_representation::update);
+        route.delete("/representation-consents/{id}", representation_consents::destroy);
+        route.get("/dashboard/settings/automation", automation_register::index);
+        route.post("/dashboard/settings/automation/entries", automation_register::store);
+        route.patch(
+            "/dashboard/settings/automation/entries/{id}",
+            automation_register::update,
+        );
+        route.delete(
+            "/dashboard/settings/automation/entries/{id}",
+            automation_register::destroy,
+        );
+        route.post(
+            "/dashboard/settings/automation/disclosures",
+            automation_disclosures::store,
+        );
+        route.put("/dashboard/requests/{id}/rfq", rfq::details::update);
+        route.get("/dashboard/requests/{id}/rfq-pack", rfq::packs::show);
+        route.get("/dashboard/submissions/{id}/rfq", rfq::workspaces::show);
+        route.put(
+            "/dashboard/submissions/{id}/rfq/criteria/{criterion}",
+            rfq::responses::update,
+        );
+        route.post(
+            "/dashboard/submissions/{id}/rfq/criteria/{criterion}/sign-off",
+            rfq::sign_offs::store,
+        );
+        route.put("/dashboard/submissions/{id}/rfq/pricing", rfq::pricing::update);
+        route.post(
+            "/dashboard/submissions/{id}/rfq/pricing/share",
+            rfq::pricing_shares::store,
+        );
+        route.delete(
+            "/dashboard/submissions/{id}/rfq/pricing/share",
+            rfq::pricing_shares::destroy,
+        );
+        route.get("/dashboard/rfq-answers", rfq::answers::index);
+        route.post("/dashboard/rfq-answers", rfq::answers::store);
+        route.delete("/dashboard/rfq-answers/{id}", rfq::answers::destroy);
+        route.post("/talent-pool", talent_pool::store);
+        route.patch("/talent-pool/{id}", talent_pool::update);
+        route.delete("/talent-pool/{id}", talent_pool::destroy);
+        route.post("/dashboard/requests/{id}/pool-suggestions", talent_pool::refresh);
+        route.post("/dashboard/pool-suggestions/{id}/invitations", talent_pool::invite);
+        route.delete("/dashboard/pool-suggestions/{id}", talent_pool::dismiss);
+        route.put("/wallet/clearance", clearance::update);
+        route.delete("/wallet/clearance", clearance::destroy);
+        route.put("/dashboard/requests/{id}/clearance", clearance::update_requirement);
+        route.post("/dashboard/submissions/{id}/clearance-attestation", clearance::attest);
+        route.get("/dashboard/placements", placements::index);
+        route.get("/dashboard/placements/export", placement_exports::show);
+        route.get("/dashboard/placements/{id}", placements::show);
+        route.patch("/dashboard/placements/{id}", placements::update);
+        route.post("/dashboard/placements/{id}/margin-steps", placement_margin_steps::store);
+        route.patch("/dashboard/margin-steps/{id}", placement_margin_steps::update);
+        route.delete("/dashboard/margin-steps/{id}", placement_margin_steps::destroy);
+        route.post("/dashboard/placements/{id}/share", placement_shares::store);
+        route.post("/dashboard/labour-hire-licences", labour_hire_licences::store);
+        route.delete("/dashboard/labour-hire-licences/{id}", labour_hire_licences::destroy);
+        route.put("/dashboard/requests/{id}/must-haves", must_haves::update);
+        route.patch(
+            "/dashboard/submissions/{id}/signals/{signal}",
+            submission_signals::update,
+        );
+        route.put("/dashboard/settings/courtesy", courtesy_settings::update);
+        route.post("/dashboard/submissions/{id}/feedback", submission_feedback::store);
+        route.post(
+            "/dashboard/submissions/{id}/reference-requests",
+            reference_requests::store,
+        );
+        route.get("/dashboard/settings/reference-questions", reference_templates::edit);
+        route.put("/dashboard/settings/reference-questions", reference_templates::update);
+        route.delete("/dashboard/settings/reference-questions", reference_templates::destroy);
+        route.get("/applications/{id}/referees", referees::index);
+        route.post("/applications/{id}/referees", referees::store);
+        route.delete("/referees/{id}", referees::destroy);
+        route.get("/dashboard/timesheets", timesheet_board::index);
+        route.get("/dashboard/timesheets/export", timesheet_exports::show);
+        route.post("/dashboard/timesheets/reminders", timesheet_reminders::store);
+        route.put("/dashboard/submissions/{id}/timesheet-setup", timesheet_setups::update);
+        route.get("/timesheets", timesheets::index);
+        route.get("/timesheets/{setup}", timesheets::show);
+        route.put("/timesheets/{setup}/{period}", timesheets::update);
+        route.post("/timesheets/{setup}/{period}/submission", timesheet_submissions::store);
+        route.post("/timesheets/{setup}/{period}/revisions", timesheet_revisions::store);
     });
 
     route

@@ -11,6 +11,7 @@ use laravel::time::{SignedDuration, Timestamp};
 use crate::audit::{self, Entry};
 use crate::crypto::keys;
 use crate::documents::deletion;
+use crate::domain::references;
 use crate::models::ActorType;
 
 /// Under purge-on-close, a role that never closes or expires is still capped at this many days
@@ -86,9 +87,18 @@ async fn purge_submission_rows(submission_id: Uuid, erasure_id: Uuid) -> laravel
     db::query!("DELETE FROM submission_values WHERE submission_id = {submission_id}")
         .delete()
         .await?;
+    crate::domain::clearance::purge_submission(submission_id).await?;
     db::query!("DELETE FROM submission_documents WHERE submission_id = {submission_id}")
         .delete()
         .await?;
+    crate::domain::rfq::purge_submission(submission_id).await?;
+    db::query!("DELETE FROM submission_fingerprints WHERE submission_id = {submission_id}")
+        .delete()
+        .await?;
+    db::query!("UPDATE submission_signals SET review_note = NULL WHERE submission_id = {submission_id}")
+        .update()
+        .await?;
+    crate::domain::courtesy::shred_feedback(submission_id).await?;
     for doc in &docs {
         if let Some(dek_id) = doc.try_get::<Option<Uuid>>("dek_id")? {
             keys::shred_data_key(dek_id).await?;
@@ -117,6 +127,10 @@ async fn purge_submission_rows(submission_id: Uuid, erasure_id: Uuid) -> laravel
             .await?;
         scrub_audit_network_data("link_responder", &token.to_string()).await?;
     }
+    for referee_link in references::purge_for_submission(submission_id).await? {
+        scrub_audit_network_data("link_responder", &referee_link.to_string()).await?;
+    }
+    crate::domain::timesheets::purge_for_submission(submission_id).await?;
     let at = now();
     db::query!("UPDATE submissions SET purged_at = {at}, responder_email = NULL WHERE id = {submission_id}")
         .update()
@@ -361,6 +375,13 @@ pub async fn erase_candidate(candidate_account_id: Uuid) -> laravel::Result<Opti
             .map(|r| r.try_get("dek_id"))
             .collect::<laravel::Result<_>>()?;
         for dek_id in item_keys {
+            keys::shred_data_key(dek_id).await?;
+        }
+        let clearance_key: Option<Uuid> =
+            db::query!("SELECT dek_id FROM clearance_records WHERE candidate_account_id = {candidate_account_id}")
+                .scalar()
+                .await?;
+        if let Some(dek_id) = clearance_key {
             keys::shred_data_key(dek_id).await?;
         }
 

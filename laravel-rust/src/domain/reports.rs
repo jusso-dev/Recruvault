@@ -146,7 +146,7 @@ pub async fn load(ctx: &OrgContext) -> laravel::Result<Data> {
         "SELECT t.id, t.request_id, t.expires_at, t.revoked_at, t.consumed_at, s.status AS submission_status
          FROM access_tokens t JOIN requests r ON r.id = t.request_id
          LEFT JOIN submissions s ON s.access_token_id = t.id
-         WHERE r.org_id = {org} AND ({all} OR r.created_by = {user})"
+         WHERE r.org_id = {org} AND ({all} OR r.created_by = {user}) AND t.purpose = 'request_link'"
     )
     .select()
     .await?
@@ -491,6 +491,42 @@ pub fn build(data: &Data, now: Timestamp) -> Value {
             "applicationsObservedAfterAlert": "A completed application for the same job seeker and role after a matched-role email was sent. This is an observed association, not proof that the email caused the application.",
         },
     })
+}
+
+/// Talent pool rediscovery figures, reported beside matched-role alerts.
+pub fn add_talent_pool(report: &mut Value, pool: &crate::domain::talent_pool::Metrics) {
+    report["summary"]["talentPoolSize"] = json!(pool.pool_size);
+    report["summary"]["invitesFromTalentPool"] = json!(pool.invites_sent);
+    report["talentPool"] = json!({
+        "poolSize": pool.pool_size,
+        "suggestionsShown": pool.suggestions_shown,
+        "invitesSent": pool.invites_sent,
+        "invitesApplied": pool.invites_applied,
+        "observedApplicationRate": if pool.invites_sent == 0 { 0.0 } else { one_decimal(pool.invites_applied as f64 / pool.invites_sent as f64 * 100.0) },
+    });
+    report["definitions"]["talentPool"] = json!(
+        "Pool size counts past applicants with a current opt-in to be considered for future roles. Suggestions shown, invites sent and invites applied cover your visible roles. An invite counts as applied when its secure link produced a completed application."
+    );
+}
+
+/// Adds the courtesy guarantee's view to a built report: candidates owed a response and
+/// reviewers holding things up, with business-day ages.
+pub fn add_courtesy(report: &mut Value, courtesy: &crate::domain::courtesy::Overview) {
+    report["summary"]["candidatesOwedResponse"] = json!(courtesy.owed.len());
+    report["summary"]["reviewersOverdue"] = json!(courtesy.waiting.iter().filter(|w| w.overdue).count());
+    report["courtesy"] = json!({
+        "guaranteeEnabled": courtesy.guarantee_enabled,
+        "candidateDeadlineBusinessDays": courtesy.candidate_deadline_days,
+        "reviewerDeadlineBusinessDays": courtesy.reviewer_deadline_days,
+        "candidatesOwedResponse": courtesy.owed,
+        "waitingOnReviewers": courtesy.waiting,
+    });
+    report["definitions"]["candidatesOwedResponse"] = json!(
+        "Submitted applications with no stage change for at least the candidate deadline in business days (weekends excluded, public holidays not), and no courtesy update sent since, or any such application while the guarantee is off."
+    );
+    report["definitions"]["waitingOnReviewers"] = json!(
+        "Applications shared with a reviewer who has neither opened them nor recorded a recommendation. Ages are in business days since sharing."
+    );
 }
 
 #[cfg(test)]

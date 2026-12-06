@@ -6,9 +6,12 @@ import {
     ClipboardList,
     FileClock,
     Files,
+    Handshake,
     LayoutDashboard,
     BellRing,
+    CalendarClock,
     Settings2,
+    ScrollText,
     type LucideIcon,
     WalletCards,
 } from 'lucide-react';
@@ -25,7 +28,10 @@ export type AppNavIcon =
     | 'wallet'
     | 'roles'
     | 'integrations'
-    | 'alerts';
+    | 'alerts'
+    | 'register'
+    | 'placements'
+    | 'timesheets';
 
 export interface AppNavItem {
     href: string;
@@ -44,6 +50,9 @@ const ICONS: Record<AppNavIcon, LucideIcon> = {
     roles: BriefcaseBusiness,
     integrations: Braces,
     alerts: BellRing,
+    register: ScrollText,
+    placements: Handshake,
+    timesheets: CalendarClock,
 };
 
 function initials(name: string) {

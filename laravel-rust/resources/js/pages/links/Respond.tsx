@@ -2,6 +2,7 @@ import type { FormComponentRef } from '@inertiajs/core';
 import { Form, Head, router } from '@inertiajs/react';
 import { useRef } from 'react';
 
+import { DecisionNotice, type DecisionNoticeItem } from '@/components/decision-notice';
 import {
     Badge,
     Button,
@@ -28,6 +29,7 @@ interface Field {
 interface Props {
     token: string;
     orgName: string;
+    decisionNotice: { automation: DecisionNoticeItem[] };
     retentionDays: number;
     role: {
         title: string;
@@ -45,13 +47,19 @@ interface Props {
     jdDocumentId: string | null;
     ndaViewable: boolean;
     watermark: string;
+    representation: {
+        noticeVersion: string;
+        notice: string;
+        opportunityRef: string | null;
+        duplicate: boolean;
+    } | null;
 }
 
 const DOCUMENT_ACCEPT =
     '.pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 export default function Respond(props: Props) {
-    const { token, orgName, role, fields, options, prefill, draft } = props;
+    const { token, orgName, role, fields, options, prefill, draft, representation } = props;
     const form = useRef<FormComponentRef>(null);
     const prefilled = Object.keys(prefill).length;
     const hasDraft = Object.keys(draft).length > 0;
@@ -249,6 +257,73 @@ export default function Respond(props: Props) {
                             </CardContent>
                         </Card>
 
+                        {representation && (
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Right to represent you</CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-3 text-sm">
+                                    <p className="text-stone-700">
+                                        {orgName} needs your permission to put you forward
+                                        {representation.opportunityRef ? (
+                                            <>
+                                                {' '}
+                                                for buyer opportunity{' '}
+                                                <span className="font-mono">{representation.opportunityRef}</span>
+                                            </>
+                                        ) : (
+                                            ' for this role'
+                                        )}
+                                        . This is separate from the collection notice.
+                                    </p>
+                                    {representation.duplicate && (
+                                        <div
+                                            role="alert"
+                                            className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900"
+                                        >
+                                            <p className="font-semibold">
+                                                Another agency already has your consent for this opportunity.
+                                            </p>
+                                            <p>
+                                                If two agencies submit you for the same opportunity, the buyer usually
+                                                withdraws both submissions and you are out of the running. Check which
+                                                agency you want to represent you before you continue. You can revoke the
+                                                other consent from your Recruvault account.
+                                            </p>
+                                            <label className="flex items-start gap-2">
+                                                <input
+                                                    type="checkbox"
+                                                    name="representation_duplicate_ack"
+                                                    required
+                                                    className="mt-0.5"
+                                                />
+                                                <span>
+                                                    I understand the risk and still want {orgName} to represent me.
+                                                </span>
+                                            </label>
+                                        </div>
+                                    )}
+                                    <label className="flex items-start gap-2">
+                                        <input type="checkbox" name="representation" required className="mt-0.5" />
+                                        <span>{representation.notice}</span>
+                                    </label>
+                                    <div>
+                                        <Label htmlFor="representationExpiresAt">End date (optional)</Label>
+                                        <Input
+                                            id="representationExpiresAt"
+                                            name="representation_expires_at"
+                                            type="date"
+                                            className="max-w-48"
+                                        />
+                                        <p className="mt-1 text-xs text-stone-500">
+                                            Leave blank to keep it until you revoke it. Wording version{' '}
+                                            {representation.noticeVersion}.
+                                        </p>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        )}
+
                         <Card>
                             <CardContent className="space-y-3">
                                 <label className="flex items-start gap-2 text-sm">
@@ -259,6 +334,7 @@ export default function Respond(props: Props) {
                                         automatically after {props.retentionDays} days.
                                     </span>
                                 </label>
+                                <DecisionNotice orgName={orgName} automation={props.decisionNotice.automation} />
                                 {role.ndaDocumentId && (
                                     <label className="flex items-start gap-2 text-sm">
                                         <input type="checkbox" name="nda" required className="mt-0.5" />

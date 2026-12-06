@@ -5,7 +5,7 @@ use laravel::time::{SignedDuration, Timestamp};
 
 pub const LEGACY_SCOPE: &str = "legacy:full";
 
-pub const ALL: [&str; 12] = [
+pub const ALL: [&str; 18] = [
     "reports:read",
     "roles:read",
     "roles:write",
@@ -18,9 +18,15 @@ pub const ALL: [&str; 12] = [
     "documents:read",
     "applications:read",
     "match:read",
+    "register:read",
+    "placements:read",
+    "placements:write",
+    "references:read",
+    "timesheets:read",
+    "timesheets:write",
 ];
 
-pub const ORG: [&str; 8] = [
+pub const ORG: [&str; 13] = [
     "reports:read",
     "roles:read",
     "roles:write",
@@ -29,15 +35,26 @@ pub const ORG: [&str; 8] = [
     "submissions:read",
     "submissions:write",
     "match:read",
+    "register:read",
+    "placements:read",
+    "placements:write",
+    "references:read",
+    "timesheets:read",
 ];
-pub const CANDIDATE: [&str; 4] = ["profile:read", "profile:write", "documents:read", "applications:read"];
+pub const CANDIDATE: [&str; 5] = [
+    "profile:read",
+    "profile:write",
+    "documents:read",
+    "applications:read",
+    "timesheets:write",
+];
 
 /// Read-only reporting keys for common agent tasks.
 pub const REPORTING: [&str; 2] = ["reports:read", "roles:read"];
 pub const CANDIDATE_READ: [&str; 3] = ["profile:read", "documents:read", "applications:read"];
 
 /// Scopes whose every use is written to the audit trail with the key ID.
-pub const AUDITED: [&str; 7] = [
+pub const AUDITED: [&str; 11] = [
     "roles:write",
     "jd:write",
     "invitations:send",
@@ -45,6 +62,10 @@ pub const AUDITED: [&str; 7] = [
     "submissions:write",
     "profile:write",
     "match:read",
+    "placements:read",
+    "placements:write",
+    "references:read",
+    "timesheets:write",
 ];
 
 pub fn description(scope: &str) -> &'static str {
@@ -61,6 +82,12 @@ pub fn description(scope: &str) -> &'static str {
         "documents:read" => "Read career-document metadata",
         "applications:read" => "Read applications",
         "match:read" => "Match candidates",
+        "register:read" => "Read the automated-decision register",
+        "placements:read" => "Read placement compliance records",
+        "placements:write" => "Change placement records and margin schedules",
+        "references:read" => "Read reference-check status and responses (never referee contact details)",
+        "timesheets:read" => "Read timesheet approval status",
+        "timesheets:write" => "Enter and submit your own timesheets",
         _ => "",
     }
 }

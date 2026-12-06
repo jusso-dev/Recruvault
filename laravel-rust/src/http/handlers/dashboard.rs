@@ -107,6 +107,17 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         .filter(|r| matches!(r["status"].as_str(), Some("open" | "closing_soon")))
         .count();
     let show_shared = !shared.is_empty() || !ctx.can(Permission::RequestsCreate);
+    let open_rfqs = if ctx.can(Permission::RequestsCreate) {
+        crate::domain::rfq::open_rfqs(&ctx).await?
+    } else {
+        Vec::new()
+    };
+
+    let courtesy = if ctx.can(Permission::RequestsCreate) {
+        Some(crate::domain::courtesy::overview(&ctx).await?)
+    } else {
+        None
+    };
 
     Ok(inertia::render(
         "dashboard/Index",
@@ -116,10 +127,13 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             orgName => ctx.org_name.clone(),
             canCreate => ctx.can(Permission::RequestsCreate),
             canAudit => ctx.can(Permission::AuditView),
+            placementAlerts => crate::domain::placements::alerts(&ctx).await?,
             showShared => show_shared,
             roles => roles,
             shared => shared,
+            courtesy => courtesy,
             activity => week_series(&created, now),
+            openRfqs => open_rfqs,
             metrics => json!({
                 "activeRoles": active_roles,
                 "candidates": statuses.len(),

@@ -22,6 +22,9 @@ pub struct Entry {
     pub target_id: Option<String>,
     pub ip: Option<String>,
     pub user_agent: Option<String>,
+    /// Structured context (IDs and codes only, never personal information). Stored beside the
+    /// event but outside the hashed canonical form, like `ip` and `user_agent`.
+    pub metadata: Option<serde_json::Value>,
 }
 
 impl Entry {
@@ -41,6 +44,7 @@ impl Entry {
             target_id: target_id.map(str::to_owned),
             ip: None,
             user_agent: None,
+            metadata: None,
         }
     }
 
@@ -52,6 +56,11 @@ impl Entry {
     pub fn meta(mut self, meta: &crate::http::RequestMeta) -> Self {
         self.ip = meta.ip.clone();
         self.user_agent = meta.user_agent.clone();
+        self
+    }
+
+    pub fn metadata(mut self, metadata: serde_json::Value) -> Self {
+        self.metadata = Some(metadata);
         self
     }
 }
@@ -144,10 +153,10 @@ pub async fn record(entry: Entry) -> laravel::Result<()> {
         );
 
         let (actor_id, action, target_type, target_id) = (&entry.actor_id, &entry.action, &entry.target_type, &entry.target_id);
-        let (ip, user_agent) = (&entry.ip, &entry.user_agent);
+        let (ip, user_agent, metadata) = (&entry.ip, &entry.user_agent, &entry.metadata);
         db::query!(
-            "INSERT INTO audit_events (org_id, actor_type, actor_id, action, target_type, target_id, ip, user_agent, seq, prev_hash, hash, hashed_at)
-             VALUES ({org_id}, {actor_type}, {actor_id}, {action}, {target_type}, {target_id}, {ip}, {user_agent}, {seq}, {prev_hash}, {hash}, {at})"
+            "INSERT INTO audit_events (org_id, actor_type, actor_id, action, target_type, target_id, ip, user_agent, seq, prev_hash, hash, hashed_at, metadata)
+             VALUES ({org_id}, {actor_type}, {actor_id}, {action}, {target_type}, {target_id}, {ip}, {user_agent}, {seq}, {prev_hash}, {hash}, {at}, {metadata})"
         )
         .insert()
         .await?;

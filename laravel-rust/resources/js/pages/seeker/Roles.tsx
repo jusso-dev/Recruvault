@@ -3,6 +3,8 @@ import { BellRing, ShieldCheck } from 'lucide-react';
 
 import { ActionForm } from '@/components/action-form';
 import { AppShell, type Shell } from '@/components/app-shell';
+import { RepresentationList, type RepresentationGrant } from '@/components/representation';
+import { SeekerTalentPoolCard, type SeekerTalentPool } from '@/components/talent-pool';
 import {
     Badge,
     Button,
@@ -17,7 +19,36 @@ import {
     statusBadgeVariant,
 } from '@/components/ui';
 import { applicationStatusLabel, canWithdrawApplication } from '@/lib/application-status';
+import {
+    formatBasisPoints,
+    formatCents,
+    formatDate,
+    rateUnitLabel,
+    type Margin,
+    type RateUnit,
+} from '@/lib/placements';
 import { formatSalaryRange, roleMetadataLabel } from '@/lib/role-metadata';
+
+interface SharedPricing {
+    payRateCents: number;
+    rateUnit: string;
+    marginCents: number;
+    chargeRateCents: number;
+    engagementEnd: string | null;
+    gstNote: string | null;
+}
+
+const money = (cents: number) =>
+    new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(cents / 100);
+
+interface RateSummary {
+    rateUnit: RateUnit | null;
+    payRateCents: number | null;
+    margin: Margin | null;
+    startDate: string | null;
+    endDate: string | null;
+    upcomingSteps: { effectiveOn: string; marginBasisPoints: number }[];
+}
 
 interface Role {
     id: string;
@@ -35,8 +66,53 @@ interface Role {
     expiresAt: string | null;
     createdAt: string;
     saved: boolean;
-    response: { id: string; status: string } | null;
+    response: {
+        id: string;
+        status: string;
+        lastUpdateAt: string | null;
+        referencesRequested: boolean;
+        pricing?: SharedPricing | null;
+    } | null;
+    rateSummary: RateSummary | null;
     matchScore: number | null;
+}
+
+function RateSummaryPanel({ summary }: { summary: RateSummary }) {
+    return (
+        <div className="mt-3 max-w-2xl rounded-md border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-700">
+            <p className="font-semibold text-stone-900">Your rate summary</p>
+            <dl className="tnum mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-3">
+                <div>
+                    <dt className="text-stone-500">Pay rate</dt>
+                    <dd>
+                        {formatCents(summary.payRateCents)} {rateUnitLabel(summary.rateUnit)}
+                    </dd>
+                </div>
+                <div>
+                    <dt className="text-stone-500">Agency margin</dt>
+                    <dd>
+                        {summary.margin
+                            ? `${formatCents(summary.margin.cents)} (${formatBasisPoints(summary.margin.basisPoints)})`
+                            : '—'}
+                    </dd>
+                </div>
+                <div>
+                    <dt className="text-stone-500">End date</dt>
+                    <dd>{formatDate(summary.endDate)}</dd>
+                </div>
+            </dl>
+            {summary.upcomingSteps.length > 0 && (
+                <ul className="mt-2 space-y-0.5">
+                    {summary.upcomingSteps.map((step) => (
+                        <li key={step.effectiveOn}>
+                            From {formatDate(step.effectiveOn)} the margin drops to{' '}
+                            {formatBasisPoints(step.marginBasisPoints)}.
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
 }
 
 interface Props {
@@ -53,6 +129,8 @@ interface Props {
     };
     locations: string[];
     filters: { q: string; location: string; employment: string; view: string; minSalary: string; sort: string };
+    representations: RepresentationGrant[];
+    talentPool: SeekerTalentPool;
 }
 
 function RoleRow({ role: request }: { role: Role }) {
@@ -77,13 +155,54 @@ function RoleRow({ role: request }: { role: Role }) {
                     )}
                     {request.expiresAt && <span>Closes {new Date(request.expiresAt).toLocaleDateString('en-AU')}</span>}
                     {myResponse && <span>{applicationStatusLabel(myResponse.status)}</span>}
+                    {myResponse?.lastUpdateAt && (
+                        <span>
+                            {myResponse.status === 'declined' ? 'Not progressing' : 'Last update'} —{' '}
+                            {new Date(myResponse.lastUpdateAt).toLocaleDateString('en-AU')}
+                        </span>
+                    )}
                 </div>
+                {myResponse?.pricing && (
+                    <div className="mt-2 max-w-xl rounded-md border border-stone-200 bg-stone-50 p-2 text-xs">
+                        <p className="font-medium text-stone-700">
+                            Your engagement terms (shared under the BuyICT pricing-transparency rules)
+                        </p>
+                        <dl className="tnum mt-1 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5">
+                            <dt className="text-stone-500">Your pay rate</dt>
+                            <dd>
+                                {money(myResponse.pricing.payRateCents)} per {myResponse.pricing.rateUnit}
+                            </dd>
+                            <dt className="text-stone-500">Recruiter margin</dt>
+                            <dd>
+                                {money(myResponse.pricing.marginCents)} per {myResponse.pricing.rateUnit}
+                            </dd>
+                            <dt className="text-stone-500">Rate charged to the buyer</dt>
+                            <dd>
+                                {money(myResponse.pricing.chargeRateCents)} per {myResponse.pricing.rateUnit}
+                            </dd>
+                            <dt className="text-stone-500">Engagement end date</dt>
+                            <dd>
+                                {myResponse.pricing.engagementEnd
+                                    ? new Date(`${myResponse.pricing.engagementEnd}T00:00:00`).toLocaleDateString(
+                                          'en-AU',
+                                      )
+                                    : 'Not set yet'}
+                            </dd>
+                        </dl>
+                    </div>
+                )}
+                {request.rateSummary && <RateSummaryPanel summary={request.rateSummary} />}
             </div>
             <div className="flex items-center gap-2">
                 {request.matchScore != null && <Badge variant="green">{request.matchScore}% alert match</Badge>}
                 <Badge variant={statusBadgeVariant(myResponse?.status ?? request.status)}>
                     {myResponse ? applicationStatusLabel(myResponse.status) : request.status.replace('_', ' ')}
                 </Badge>
+                {myResponse?.referencesRequested && (
+                    <ButtonLink href={`/applications/${myResponse.id}/referees`} variant="secondary" size="sm">
+                        Referees
+                    </ButtonLink>
+                )}
                 {myResponse && canWithdrawApplication(myResponse.status) && (
                     <ActionForm
                         action={`/applications/${myResponse.id}/withdraw`}
@@ -108,7 +227,16 @@ function RoleRow({ role: request }: { role: Role }) {
     );
 }
 
-export default function Roles({ shell, roles, drafts, alerts, locations, filters }: Props) {
+export default function Roles({
+    shell,
+    roles,
+    drafts,
+    alerts,
+    locations,
+    filters,
+    representations,
+    talentPool,
+}: Props) {
     const applications = roles.filter((r) => r.response);
     const favourites = roles.filter((r) => r.saved && !r.response);
     const others = roles.filter((r) => !r.saved && !r.response);
@@ -428,6 +556,13 @@ export default function Roles({ shell, roles, drafts, alerts, locations, filters
                         )}
                     </CardContent>
                 </Card>
+
+                <Card>
+                    <CardContent>
+                        <RepresentationList grants={representations} />
+                    </CardContent>
+                </Card>
+                <SeekerTalentPoolCard pool={talentPool} />
             </div>
         </AppShell>
     );

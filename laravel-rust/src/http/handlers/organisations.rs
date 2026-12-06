@@ -412,6 +412,7 @@ pub async fn settings_page(Authenticated(user): Authenticated<User>) -> laravel:
             backup => backup,
             canManageApi => ctx.can(Permission::ApiManage),
             keys => keys,
+            courtesy => crate::domain::courtesy::settings(ctx.org_id).await?,
         },
     ))
 }

@@ -64,4 +64,56 @@ fn schedule(schedule: &mut Schedule) {
         .name("migrate-legacy-documents")
         .without_overlapping_for(30.minutes())
         .on_one_runner();
+
+    schedule
+        .call(async || crate::jobs::queue_talent_pool_expiry().await.map(|_| ()))
+        .daily_at("22:30")
+        .name("talent-pool-expiry")
+        .on_one_runner();
+
+    schedule
+        .call(async || scheduled::queue_clearance_reminders().await.map(|_| ()))
+        .daily_at("23:00")
+        .name("clearance-reminders")
+        .on_one_runner();
+
+    schedule
+        .call(async || crate::jobs::placements::run_margin_steps().await.map(|_| ()))
+        .daily_at("21:30")
+        .name("placement-margin-steps")
+        .on_one_runner();
+
+    schedule
+        .call(async || crate::jobs::placements::queue_licence_reminders().await.map(|_| ()))
+        .daily_at("21:45")
+        .name("labour-hire-licence-reminders")
+        .on_one_runner();
+
+    // Hourly, so a 24-hour hold on a "not progressing" email ends close to when it was promised...
+    schedule
+        .call(async || crate::jobs::courtesy::queue_courtesy_messages().await.map(|_| ()))
+        .hourly_at(23)
+        .name("courtesy-updates")
+        .without_overlapping_for(55.minutes())
+        .on_one_runner();
+
+    schedule
+        .call(async || crate::jobs::queue_referee_reminders().await.map(|_| ()))
+        .hourly_at(40)
+        .name("referee-reminders")
+        .on_one_runner();
+
+    // 21:00 UTC is 08:00 AEDT: reminders land at the start of the Australian working day.
+    schedule
+        .call(async || crate::jobs::timesheets::queue_contractor_reminders().await.map(|_| ()))
+        .daily_at("21:00")
+        .name("timesheet-contractor-reminders")
+        .on_one_runner();
+
+    schedule
+        .call(async || crate::jobs::timesheets::queue_approver_reminders().await.map(|_| ()))
+        .hourly_at(5)
+        .name("timesheet-approver-reminders")
+        .without_overlapping_for(55.minutes())
+        .on_one_runner();
 }

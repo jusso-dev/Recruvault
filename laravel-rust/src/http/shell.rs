@@ -15,6 +15,10 @@ pub fn org(ctx: &OrgContext) -> Value {
     if ctx.can(Permission::RequestsCreate) {
         nav.push(item("/dashboard/requests/new", "New role", "requests", true));
         nav.push(item("/dashboard/job-alerts", "Matched alerts", "alerts", false));
+        nav.push(item("/dashboard/rfq-answers", "Answer library", "requests", false));
+    }
+    if crate::domain::placements::can_view_placements(ctx) {
+        nav.push(item("/dashboard/placements", "Placements", "placements", false));
     }
     if ctx.can(Permission::ApiManage) {
         nav.push(item("/dashboard/integrations", "API & MCP", "integrations", false));
@@ -24,6 +28,15 @@ pub fn org(ctx: &OrgContext) -> Value {
     }
     if ctx.can(Permission::UsersManage) {
         nav.push(item("/dashboard/settings", "Settings", "settings", false));
+    }
+    nav.push(item(
+        "/dashboard/settings/automation",
+        "Decision register",
+        "register",
+        false,
+    ));
+    if ctx.can(Permission::ExportData) {
+        nav.push(item("/dashboard/timesheets", "Timesheets", "timesheets", false));
     }
     json!({
         "brandHref": "/dashboard",
@@ -46,6 +59,7 @@ pub fn seeker(ctx: &CandidateContext) -> Value {
             item("/documents", "Career documents", "documents", false),
             item("/wallet", "Profile & credentials", "wallet", false),
             item("/integrations", "API & MCP", "integrations", false),
+            item("/timesheets", "Timesheets", "timesheets", false),
         ],
     })
 }

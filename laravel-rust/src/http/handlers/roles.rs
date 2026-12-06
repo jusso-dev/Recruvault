@@ -13,9 +13,12 @@ use crate::access::rbac::Permission;
 use crate::domain::fields::{self, DEFAULT_REQUEST_FIELD_KEYS, ROLE_REQUEST_FIELD_KEYS};
 use crate::domain::requests::{self, NewRequest, Recipient, TemplateDefinition};
 use crate::domain::review::can_manage_request;
+use crate::domain::signals;
+use crate::domain::triage::{self, TriageFilter};
 use crate::http::handlers::api_documents::{self, Kind};
+use crate::http::handlers::rfq;
 use crate::http::shell;
-use crate::models::{JobRequest, User, ViewMode};
+use crate::models::{JobRequest, MustHaveKind, User, ViewMode};
 
 #[laravel::query]
 pub struct NewQuery {
@@ -55,6 +58,7 @@ pub async fn create(Authenticated(user): Authenticated<User>, Query(query): Quer
             canManageTemplates => ctx.can(Permission::TemplatesManage),
             roleFields => role_fields,
             defaultKeys => DEFAULT_REQUEST_FIELD_KEYS,
+            apsLevels => crate::domain::rfq::APS_LEVELS,
         },
     ))
 }
@@ -81,10 +85,16 @@ pub struct StoreRole {
     pub expires_at: Option<String>,
     pub listed: Option<String>,
     pub save_as_template: Option<String>,
+    #[validate(max_length(64))]
+    pub opportunity_ref: Option<String>,
+    pub representation_required: Option<String>,
     #[validate(required, min_items(1))]
     pub fields: Vec<String>,
     pub jd: Option<UploadedFile>,
     pub nda: Option<UploadedFile>,
+    pub is_rfq: Option<String>,
+    #[validate(max_length(50000))]
+    pub rfq: Option<String>,
 }
 
 fn blank(value: Option<String>) -> Option<String> {
@@ -109,6 +119,16 @@ pub async fn store(
     Valid(form): Valid<StoreRole>,
 ) -> laravel::Result<Redirect> {
     let (ctx, _) = guards::require_unlocked_org(Some(&user), Some(Permission::RequestsCreate)).await?;
+    let rfq_details = match (form.is_rfq.is_some(), form.rfq.as_deref()) {
+        (true, Some(raw)) => Some(rfq::parse_form(raw)?),
+        (true, None) => {
+            return Err(laravel::abort_with(
+                422,
+                "Add the RFQ details or untick the RFQ toggle.",
+            ));
+        }
+        (false, _) => None,
+    };
 
     let input = NewRequest {
         title: form.title,
@@ -126,8 +146,13 @@ pub async fn store(
         expires_at: parse_expiry(form.expires_at)?,
         field_keys: form.fields,
         include_defaults: Some(false),
+        opportunity_ref: form.opportunity_ref,
+        representation_required: form.representation_required.is_some(),
     };
     let request_id = requests::create(&ctx, input.clone()).await?;
+    if let Some(details) = rfq_details {
+        crate::domain::rfq::save(&ctx, request_id, details).await?;
+    }
 
     // Uploads go through the same path as the REST API, so the JD and NDA are sniffed, sealed,
     // and linked one at a time after the role exists.
@@ -151,42 +176,94 @@ pub async fn store(
     Ok(Redirect::to(format!("/dashboard/requests/{request_id}")))
 }
 
-pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<Uuid>) -> laravel::Result<Page> {
-    let (ctx, _) = guards::require_unlocked_org(Some(&user), None).await?;
+#[laravel::query]
+pub struct ShowQuery {
+    pub triage: Option<TriageFilter>,
+}
+
+pub async fn show(
+    Authenticated(user): Authenticated<User>,
+    Params(id): Params<Uuid>,
+    Query(query): Query<ShowQuery>,
+) -> laravel::Result<Page> {
+    let (ctx, vault) = guards::require_unlocked_org(Some(&user), None).await?;
     let role = JobRequest::find(id)
         .await?
         .filter(|r| r.org_id == ctx.org_id && can_manage_request(&ctx, &r.created_by))
         .ok_or_else(|| laravel::abort(404))?;
 
     let fields = db::query!(
-        "SELECT id, label, sensitive, required FROM request_fields WHERE request_id = {id} ORDER BY sort_order"
+        "SELECT id, key, label, sensitive, required FROM request_fields WHERE request_id = {id} ORDER BY sort_order"
     )
     .select()
     .await?
     .iter()
     .map(|r| {
         Ok(json!({
-            "id": r.try_get::<Uuid>("id")?, "label": r.try_get::<String>("label")?,
+            "id": r.try_get::<Uuid>("id")?, "key": r.try_get::<String>("key")?, "label": r.try_get::<String>("label")?,
             "sensitive": r.try_get::<bool>("sensitive")?, "required": r.try_get::<bool>("required")?,
         }))
     })
     .collect::<laravel::Result<Vec<_>>>()?;
 
-    let submissions = db::query!(
+    let rfq = match crate::domain::rfq::find(&ctx, id).await? {
+        Some(detail) => Some(crate::domain::rfq::present(
+            &detail,
+            crate::domain::rfq::slots_used(id).await?,
+        )?),
+        None => None,
+    };
+
+    let rows = db::query!(
         "SELECT id, status, responder_email, submitted_at, purged_at FROM submissions WHERE request_id = {id} ORDER BY created_at DESC"
     )
     .select()
-    .await?
-    .iter()
-    .map(|r| {
-        Ok(json!({
-            "id": r.try_get::<Uuid>("id")?, "status": r.try_get::<String>("status")?,
-            "responderEmail": r.try_get::<Option<String>>("responder_email")?,
-            "submittedAt": r.try_get::<Option<Timestamp>>("submitted_at")?,
-            "purged": r.try_get::<Option<Timestamp>>("purged_at")?.is_some(),
-        }))
-    })
-    .collect::<laravel::Result<Vec<_>>>()?;
+    .await?;
+    // Only submitted, unpurged applications have answers to triage...
+    let reviewable: Vec<Uuid> = rows
+        .iter()
+        .filter(|r| {
+            r.try_get::<String>("status").is_ok_and(|s| s != "started")
+                && r.try_get::<Option<Timestamp>>("purged_at").is_ok_and(|p| p.is_none())
+        })
+        .filter_map(|r| r.try_get("id").ok())
+        .collect();
+    let triaged = triage::evaluate(&role, &reviewable, &vault.crk).await?;
+    let signal_counts = signals::open_counts(ctx.org_id, &reviewable).await?;
+    let filter = query.triage.unwrap_or(TriageFilter::All);
+    let tally = |f: TriageFilter| triaged.values().filter(|t| t.passes(f)).count();
+    let triage_counts =
+        json!({ "all": rows.len(), "meets": tally(TriageFilter::Meets), "missing": tally(TriageFilter::Missing) });
+
+    let submissions = rows
+        .iter()
+        .map(|r| {
+            let id: Uuid = r.try_get("id")?;
+            Ok((
+                id,
+                json!({
+                    "id": id, "status": r.try_get::<String>("status")?,
+                    "responderEmail": r.try_get::<Option<String>>("responder_email")?,
+                    "submittedAt": r.try_get::<Option<Timestamp>>("submitted_at")?,
+                    "purged": r.try_get::<Option<Timestamp>>("purged_at")?.is_some(),
+                    "triage": triaged.get(&id),
+                    "openSignals": signal_counts.get(&id).copied().unwrap_or(0),
+                }),
+            ))
+        })
+        .collect::<laravel::Result<Vec<_>>>()?
+        .into_iter()
+        .filter(|(id, _)| filter == TriageFilter::All || triaged.get(id).is_some_and(|t| t.passes(filter)))
+        .map(|(_, row)| row)
+        .collect::<Vec<_>>();
+
+    let must_haves = triage::must_haves(role.id).await?;
+    let asks_clearance = fields.iter().any(|f| f["key"] == triage::CLEARANCE_FIELD);
+    let clearance_options = if asks_clearance {
+        triage::clearance_ladder(ctx.org_id).await?
+    } else {
+        Vec::new()
+    };
 
     let deliveries = db::query!(
         "SELECT d.id, d.access_token_id, d.channel, d.recipient, d.status,
@@ -208,6 +285,12 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<U
     })
     .collect::<laravel::Result<Vec<_>>>()?;
 
+    let pool = if ctx.can(Permission::RequestsCreate) {
+        Some(crate::domain::talent_pool::for_role(&ctx, id).await?)
+    } else {
+        None
+    };
+
     Ok(inertia::render(
         "dashboard/roles/Show",
         props! {
@@ -217,12 +300,23 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<U
                 "employmentType": role.employment_type, "workArrangement": role.work_arrangement,
                 "salaryMin": role.salary_min, "salaryMax": role.salary_max, "salaryPeriod": role.salary_period,
                 "expiresAt": role.expires_at, "listed": role.listed,
+                "opportunityRef": role.opportunity_ref, "representationRequired": role.representation_required,
             }),
             fields => fields,
             submissions => submissions,
             deliveries => deliveries,
             canSend => ctx.can(Permission::RequestsCreate),
             canExport => ctx.can(Permission::ExportData),
+            rfq => rfq,
+            apsLevels => crate::domain::rfq::APS_LEVELS,
+            talentPool => pool,
+            clearance => crate::domain::clearance::requirement(&role),
+            triageFilter => filter,
+            triageCounts => triage_counts,
+            mustHaves => json!({
+                "minClearance": must_haves.iter().find(|m| m.kind == MustHaveKind::MinClearance).map(|m| m.value.clone()),
+            }),
+            clearanceOptions => clearance_options,
         },
     ))
 }

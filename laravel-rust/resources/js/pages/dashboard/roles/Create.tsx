@@ -1,8 +1,10 @@
 import { Link, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 
 import { ActionForm } from '@/components/action-form';
 import { AppShell, type Shell } from '@/components/app-shell';
 import { FieldError } from '@/components/field-error';
+import { RfqFields } from '@/components/rfq';
 import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label, Select, Textarea } from '@/components/ui';
 
 interface TemplateDefinition {
@@ -32,9 +34,19 @@ interface Props {
     canManageTemplates: boolean;
     roleFields: { key: string; label: string; helpText: string }[];
     defaultKeys: string[];
+    apsLevels: string[];
 }
 
-export default function CreateRole({ shell, templates, selected, canManageTemplates, roleFields, defaultKeys }: Props) {
+export default function CreateRole({
+    shell,
+    templates,
+    selected,
+    canManageTemplates,
+    roleFields,
+    defaultKeys,
+    apsLevels,
+}: Props) {
+    const [isRfq, setIsRfq] = useState(false);
     const errors = usePage().props.errors as Record<string, string> | undefined;
     const def = selected?.definition;
     const selectedKeys = new Set(def?.libraryKeys ?? []);
@@ -309,6 +321,29 @@ export default function CreateRole({ shell, templates, selected, canManageTempla
 
                     <Card>
                         <CardHeader>
+                            <CardTitle>Panel RFQ</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <label className="flex items-center gap-2 text-sm font-medium">
+                                <input
+                                    type="checkbox"
+                                    name="is_rfq"
+                                    checked={isRfq}
+                                    onChange={(e) => setIsRfq(e.target.checked)}
+                                    aria-controls="rfqPanel"
+                                />
+                                This is a BuyICT/panel RFQ
+                            </label>
+                            {isRfq && (
+                                <div id="rfqPanel">
+                                    <RfqFields apsLevels={apsLevels} />
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader>
                             <CardTitle>Delivery, consent, and expiry</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-3">
@@ -329,6 +364,25 @@ export default function CreateRole({ shell, templates, selected, canManageTempla
                                     Leave blank for the 14-day default. The link stops working after this.
                                 </p>
                             </div>
+                            <div>
+                                <Label htmlFor="opportunityRef">Buyer opportunity reference (optional)</Label>
+                                <Input
+                                    id="opportunityRef"
+                                    name="opportunity_ref"
+                                    maxLength={64}
+                                    placeholder="LH-08685"
+                                    aria-describedby="opportunityRefHelp"
+                                />
+                                <p id="opportunityRefHelp" className="mt-1 text-xs text-stone-500">
+                                    The buyer&apos;s ID for this opportunity, such as a BuyICT reference. Candidates
+                                    must give you the right to represent them for it, and they are warned if another
+                                    agency already holds that right.
+                                </p>
+                            </div>
+                            <label className="flex items-center gap-2 text-sm">
+                                <input type="checkbox" name="representation_required" />
+                                Representation consent required (even without an opportunity reference)
+                            </label>
                             <label className="flex items-center gap-2 text-sm">
                                 <input type="checkbox" name="listed" />
                                 List this role (discoverable to seekers you engage with, never a public board)
