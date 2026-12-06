@@ -3,6 +3,7 @@ import { ArrowUpRight, CheckCircle2, ChevronRight, CircleAlert, FileClock, LockK
 
 import { AppShell, type Shell } from '@/components/app-shell';
 import { DecisionNotice, type DecisionNoticeItem } from '@/components/decision-notice';
+import { SeekerTalentPoolCard, type SeekerTalentPool } from '@/components/talent-pool';
 import { DistributionChart, MetricLedger, TrendChart, type DistributionItem } from '@/components/dashboard-visuals';
 import { RepresentationList, type RepresentationGrant } from '@/components/representation';
 import { Badge, ButtonLink, Card, CardContent, statusBadgeVariant } from '@/components/ui';
@@ -30,6 +31,7 @@ interface Props {
     recent: { id: string; status: string; requestTitle: string; orgName: string; expiresAt: string | null }[];
     representations: RepresentationGrant[];
     decisionNotices: { orgName: string; automation: DecisionNoticeItem[] }[];
+    talentPool: SeekerTalentPool;
 }
 
 export default function Overview({
@@ -41,6 +43,7 @@ export default function Overview({
     recent,
     representations,
     decisionNotices,
+    talentPool,
 }: Props) {
     const points = activity.map((month) => ({
         label: new Date(month.start).toLocaleDateString('en-AU', { month: 'short' }),
@@ -297,6 +300,9 @@ export default function Overview({
                             </CardContent>
                         </Card>
                     </section>
+                )}
+                {(talentPool.optIns.length > 0 || talentPool.eligible.length > 0) && (
+                    <SeekerTalentPoolCard pool={talentPool} />
                 )}
             </div>
         </AppShell>

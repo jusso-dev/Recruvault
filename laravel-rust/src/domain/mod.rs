@@ -12,5 +12,6 @@ pub mod responses;
 pub mod retention;
 pub mod review;
 pub mod rfq;
+pub mod talent_pool;
 pub mod tokens;
 pub mod wallet;

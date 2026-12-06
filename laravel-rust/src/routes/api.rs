@@ -48,6 +48,8 @@ pub fn routes(route: &mut Router) {
             route.put("/requests/{id}/rfq", rfq::api::update);
             route.get("/submissions/{id}/pricing", rfq::api::show_pricing);
             route.put("/submissions/{id}/pricing", rfq::api::update_pricing);
+            route.get("/requests/{id}/pool-suggestions", api_v1::pool_suggestions);
+            route.get("/me/talent-pool", api_v1::my_talent_pool);
         });
 
     route.fallback(async || (StatusCode::NOT_FOUND, Json(json!({ "error": "Not found." }))));

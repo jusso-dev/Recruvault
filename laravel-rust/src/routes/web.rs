@@ -2,6 +2,7 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::{PreventRequestForgery, Throttle, ValidateSignature};
 use laravel::prelude::*;
 
+use crate::http::handlers::talent_pool;
 use crate::http::handlers::{
     api_keys, audit_trail, backups, dashboard, documents, exports, integrations, job_alerts, landing, links,
     magic_links, organisations, passkeys, passwords, registrations, rfq, roles, seeker, sessions, submissions, vault,
@@ -41,6 +42,15 @@ pub fn routes(route: &mut Router) {
     route.get("/documents/{id}/view", documents::show);
     route.get("/account-deleted", wallet::deleted);
     route.get("/invite/{token}", organisations::invitation_page);
+
+    // The emailed one-click renewal: the signature is the proof, so no sign-in is needed.
+    route
+        .get("/talent-pool/{id}/renew", talent_pool::renewal_page)
+        .middleware(ValidateSignature);
+    route
+        .post("/talent-pool/{id}/renew", talent_pool::renew)
+        .middleware(ValidateSignature)
+        .middleware(Throttle::per_minute(10).bucket("talent-pool-renew"));
 
     route
         .get("/magic-link", magic_links::show)
@@ -177,6 +187,13 @@ pub fn routes(route: &mut Router) {
         route.get("/dashboard/rfq-answers", rfq::answers::index);
         route.post("/dashboard/rfq-answers", rfq::answers::store);
         route.delete("/dashboard/rfq-answers/{id}", rfq::answers::destroy);
+        route.post("/talent-pool", talent_pool::store);
+        route.patch("/talent-pool/{id}", talent_pool::update);
+        route.delete("/talent-pool/{id}", talent_pool::destroy);
+        route.post("/dashboard/requests/{id}/pool-suggestions", talent_pool::refresh);
+        route.put("/dashboard/requests/{id}/clearance", talent_pool::update_clearance);
+        route.post("/dashboard/pool-suggestions/{id}/invitations", talent_pool::invite);
+        route.delete("/dashboard/pool-suggestions/{id}", talent_pool::dismiss);
     });
 
     route

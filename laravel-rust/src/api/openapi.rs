@@ -97,7 +97,9 @@ pub fn document() -> Value {
             "/me/documents": { "get": op("List career-document metadata", "documents:read", "job seeker") },
             "/automation-register": { "get": op("Read the APP 1.7 automated-decision register and latest disclosure", "register:read", "compliance") },
             "/requests/{id}/rfq": { "get": op("Read a role's BuyICT RFQ details, countdown, and slots used", "roles:read", "rfq"), "put": rfq_put() },
-            "/submissions/{id}/pricing": { "get": op("Read a candidate's RFQ pricing pack (cents)", "submissions:read", "rfq"), "put": pricing_put() }
+            "/submissions/{id}/pricing": { "get": op("Read a candidate's RFQ pricing pack (cents)", "submissions:read", "rfq"), "put": pricing_put() },
+            "/requests/{id}/pool-suggestions": { "get": op("Opted-in talent pool candidates who may fit a role: shared preferences only, no identity", "match:read", "matching") },
+            "/me/talent-pool": { "get": op("List organisations you allow to contact you about future roles", "profile:read", "job seeker") }
         }
     })
 }

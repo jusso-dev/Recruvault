@@ -156,6 +156,7 @@ pub async fn overview(Authenticated(user): Authenticated<User>) -> laravel::Resu
             recent => recent,
             representations => crate::domain::representation::for_candidate(&ctx, user.email_verified).await?,
             decisionNotices => decision_notices,
+            talentPool => crate::http::handlers::talent_pool::seeker_props(account).await?,
         },
     ))
 }
@@ -469,6 +470,7 @@ pub async fn roles(Authenticated(user): Authenticated<User>, Query(query): Query
                 "view": view, "minSalary": query.min_salary.unwrap_or_default(), "sort": sort,
             }),
             representations => crate::domain::representation::for_candidate(&ctx, user.email_verified).await?,
+            talentPool => crate::http::handlers::talent_pool::seeker_props(account).await?,
         },
     ))
 }

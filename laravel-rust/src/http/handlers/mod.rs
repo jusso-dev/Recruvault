@@ -25,6 +25,7 @@ pub mod roles;
 pub mod seeker;
 pub mod sessions;
 pub mod submissions;
+pub mod talent_pool;
 pub mod vault;
 pub mod verification;
 pub mod wallet;

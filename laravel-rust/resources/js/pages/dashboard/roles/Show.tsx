@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/react';
 import { ActionForm } from '@/components/action-form';
 import { AppShell, type Shell } from '@/components/app-shell';
 import { RfqCountdownBadge, RfqFields, SlotsUsed, type Rfq } from '@/components/rfq';
+import { PoolNudge, RoleTalentPoolPanel, type RoleTalentPool } from '@/components/talent-pool';
 import {
     Badge,
     Button,
@@ -56,6 +57,7 @@ interface Props {
     canExport: boolean;
     rfq: Rfq | null;
     apsLevels: string[];
+    talentPool: RoleTalentPool | null;
 }
 
 export default function ShowRole({
@@ -68,6 +70,7 @@ export default function ShowRole({
     canExport,
     rfq,
     apsLevels,
+    talentPool,
 }: Props) {
     const isRfq = rfq?.isRfq ?? false;
     return (
@@ -202,6 +205,7 @@ export default function ShowRole({
                         </div>
                     </details>
                 )}
+                {talentPool?.nudge && <PoolNudge count={talentPool.suggestions.length} />}
 
                 <div className="grid gap-6 lg:grid-cols-2">
                     <Card>
@@ -295,6 +299,8 @@ export default function ShowRole({
                         </Card>
                     )}
                 </div>
+
+                {talentPool && <RoleTalentPoolPanel roleId={role.id} pool={talentPool} />}
 
                 <Card>
                     <CardHeader>
