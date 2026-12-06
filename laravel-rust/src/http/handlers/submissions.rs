@@ -13,6 +13,7 @@ use crate::audit::{self, Entry};
 use crate::domain::requests;
 use crate::domain::retention;
 use crate::domain::review::load_for_review;
+use crate::domain::{signals, triage};
 use crate::http::{RequestMeta, shell};
 use crate::models::{ActorType, User};
 
@@ -21,6 +22,7 @@ pub async fn show(
     Params((_role, id)): Params<(Uuid, Uuid)>,
 ) -> laravel::Result<Page> {
     let (ctx, vault) = guards::require_unlocked_org(Some(&user), None).await?;
+    let vault_crk = vault.crk.clone();
     let review = load_for_review(&ctx, id, vault.crk).await?;
     let org = ctx.org_id;
 
@@ -71,6 +73,13 @@ pub async fn show(
     )
     .await?;
 
+    let signals = signals::for_submission(&ctx, id).await?;
+    let triage = if review.submission.purged_at.is_none() {
+        triage::evaluate(&review.request, &[id], &vault_crk).await?.remove(&id)
+    } else {
+        None
+    };
+
     let submission = &review.submission;
     Ok(inertia::render(
         "dashboard/submissions/Show",
@@ -88,6 +97,9 @@ pub async fn show(
             shares => shares,
             canSetStatus => ctx.can(Permission::SubmissionsViewOwn),
             canDelete => ctx.can(Permission::DeletionAction),
+            signals => signals,
+            triage => triage,
+            canReviewSignals => ctx.can(Permission::SubmissionsViewOwn),
         },
     ))
 }

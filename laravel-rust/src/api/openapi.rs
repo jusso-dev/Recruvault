@@ -19,6 +19,24 @@ fn op(summary: &str, scope: &str, tag: &str) -> Value {
     })
 }
 
+/// Submission metadata with must-have triage and integrity signals, filterable by triage.
+fn triage_op() -> Value {
+    let mut operation = op(
+        "List submission metadata, must-have triage, and integrity signals",
+        "submissions:read",
+        "submissions",
+    );
+    operation["description"] = json!(
+        "Each application carries `triage` ({status: no_criteria|meets|missing, criteria: [{kind, met, reason}]}) and `signals` ([{id, kind, severity: info|warn, explanation, status: open|reviewed|dismissed}]). Both assist a human reviewer: nothing is rejected, hidden, or ranked."
+    );
+    operation["parameters"] = json!([{
+        "name": "triage", "in": "query", "required": false,
+        "schema": { "type": "string", "enum": ["all", "meets", "missing"], "default": "all" },
+        "description": "Narrow to applications that meet every must-have, or miss at least one."
+    }]);
+    operation
+}
+
 pub fn document() -> Value {
     let app_url = laravel::config().app.url.trim_end_matches('/').to_owned();
     json!({
@@ -40,13 +58,15 @@ pub fn document() -> Value {
             "/requests/{id}/send": { "post": op("Send a role's secure link", "invitations:send", "roles") },
             "/requests/{id}/jd": { "post": op("Upload a job description (PDF or .docx)", "jd:write", "roles") },
             "/requests/{id}/nda": { "post": op("Upload an NDA (PDF or .docx)", "jd:write", "roles") },
-            "/requests/{id}/submissions": { "get": op("List submission metadata", "submissions:read", "submissions") },
+            "/requests/{id}/submissions": { "get": triage_op() },
             "/submissions/{id}": { "patch": op("Move an application to a stage", "submissions:write", "submissions") },
             "/match": { "post": op("Match opted-in candidates by opaque handle", "match:read", "matching") },
             "/reports/recruiter": { "get": op("Recruiter pipeline report", "reports:read", "reports") },
             "/me/profile": { "get": op("Read the discovery profile", "profile:read", "job seeker"), "patch": op("Update the discovery profile", "profile:write", "job seeker") },
             "/me/applications": { "get": op("List your applications", "applications:read", "job seeker") },
-            "/me/documents": { "get": op("List career-document metadata", "documents:read", "job seeker") }
+            "/me/documents": { "get": op("List career-document metadata", "documents:read", "job seeker") },
+            "/submissions/{id}/signals": { "get": op("List an application's integrity signals", "submissions:read", "submissions") },
+            "/submissions/{id}/signals/{signal}": { "patch": op("Mark a signal reviewed, or dismiss it with a note", "submissions:write", "submissions") }
         }
     })
 }

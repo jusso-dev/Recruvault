@@ -2,6 +2,7 @@ import { ActionForm } from '@/components/action-form';
 import { AppShell, type Shell } from '@/components/app-shell';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Select, statusBadgeVariant } from '@/components/ui';
 import { applicationStatusLabel } from '@/lib/application-status';
+import { SignalsPanel, TriageCriteria, type Signal, type Triage } from '@/components/triage';
 
 interface Props {
     shell: Shell;
@@ -20,6 +21,9 @@ interface Props {
     shares: { userId: string; name: string; email: string; createdAt: string }[];
     canSetStatus: boolean;
     canDelete: boolean;
+    signals: Signal[];
+    triage: Triage | null;
+    canReviewSignals: boolean;
 }
 
 export default function ShowSubmission({
@@ -32,6 +36,9 @@ export default function ShowSubmission({
     shares,
     canSetStatus,
     canDelete,
+    signals,
+    triage,
+    canReviewSignals,
 }: Props) {
     return (
         <AppShell title={`Submission: ${roleTitle}`} shell={shell}>
@@ -59,6 +66,19 @@ export default function ShowSubmission({
                     </Card>
                 ) : (
                     <>
+                        <SignalsPanel submissionId={submission.id} signals={signals} canReview={canReviewSignals} />
+
+                        {triage && triage.status !== 'no_criteria' && (
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Must-haves</CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <TriageCriteria triage={triage} />
+                                </CardContent>
+                            </Card>
+                        )}
+
                         <Card>
                             <CardHeader>
                                 <CardTitle>Structured values</CardTitle>

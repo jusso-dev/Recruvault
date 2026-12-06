@@ -13,6 +13,8 @@ use crate::domain::fields::status_label;
 use crate::domain::matching::{self, Profile};
 use crate::domain::requests::{self as roles, NewRequest, Recipient};
 use crate::domain::review::can_manage_request;
+use crate::domain::signals;
+use crate::domain::triage::{self, TriageFilter};
 use crate::domain::wallet;
 use crate::models::{ActorType, ViewMode};
 
@@ -194,7 +196,7 @@ pub async fn send_role(Params(id): Params<String>, request: Request) -> ApiResul
     ok(json!({ "ok": true }))
 }
 
-/// Metadata only; decrypted answers need the review UI.
+/// Metadata, must-have triage and integrity signals; decrypted answers need the review UI.
 pub async fn role_submissions(Params(id): Params<String>, request: Request) -> ApiResult {
     let caller = api::org_caller(&request, None, "submissions:read").await.api()?;
     let id = parse_id(&id, "Request")?;
@@ -211,25 +213,84 @@ pub async fn role_submissions(Params(id): Params<String>, request: Request) -> A
         )));
     }
 
+    let filter = request
+        .query::<TriageQuery>()
+        .await
+        .ok()
+        .and_then(|q| q.triage)
+        .unwrap_or(TriageFilter::All);
+
     let rows = db::query!(
         "SELECT id, status, submitted_at, created_at FROM submissions WHERE request_id = {id} AND purged_at IS NULL ORDER BY created_at DESC"
     )
     .select()
     .await
     .api()?;
+    let reviewable: Vec<Uuid> = rows
+        .iter()
+        .filter(|r| r.try_get::<String>("status").is_ok_and(|s| s != "started"))
+        .filter_map(|r| r.try_get("id").ok())
+        .collect();
+    let triaged = triage::evaluate(&role, &reviewable, &caller.crk).await.api()?;
+    let mut flags = signals::summaries(caller.ctx.org_id, &reviewable).await.api()?;
+
     let submissions: Vec<serde_json::Value> = rows
         .iter()
         .map(|r| {
-            Ok(json!({
-                "id": r.try_get::<Uuid>("id")?, "status": r.try_get::<String>("status")?,
-                "submittedAt": r.try_get::<Option<laravel::time::Timestamp>>("submitted_at")?,
-                "createdAt": r.try_get::<laravel::time::Timestamp>("created_at")?,
-            }))
+            let id: Uuid = r.try_get("id")?;
+            Ok((
+                id,
+                json!({
+                    "id": id, "status": r.try_get::<String>("status")?,
+                    "submittedAt": r.try_get::<Option<laravel::time::Timestamp>>("submitted_at")?,
+                    "createdAt": r.try_get::<laravel::time::Timestamp>("created_at")?,
+                    "triage": triaged.get(&id),
+                    "signals": flags.remove(&id).unwrap_or_default(),
+                }),
+            ))
         })
-        .collect::<laravel::Result<_>>()
-        .api()?;
+        .collect::<laravel::Result<Vec<_>>>()
+        .api()?
+        .into_iter()
+        .filter(|(id, _)| filter == TriageFilter::All || triaged.get(id).is_some_and(|t| t.passes(filter)))
+        .map(|(_, row)| row)
+        .collect();
 
     ok(json!({ "submissions": submissions }))
+}
+
+#[laravel::query]
+struct TriageQuery {
+    triage: Option<TriageFilter>,
+}
+
+pub async fn submission_signals(Params(id): Params<String>, request: Request) -> ApiResult {
+    let caller = api::org_caller(&request, None, "submissions:read").await.api()?;
+    let id = parse_id(&id, "Submission")?;
+    let found = signals::for_submission(&caller.ctx, id).await.api()?;
+    ok(json!({ "signals": found }))
+}
+
+#[derive(Deserialize)]
+struct SignalBody {
+    status: crate::models::SignalStatus,
+    note: Option<String>,
+}
+
+pub async fn update_submission_signal(Params((id, signal)): Params<(String, String)>, request: Request) -> ApiResult {
+    let caller = api::org_caller(&request, Some(Permission::SubmissionsViewOwn), "submissions:write")
+        .await
+        .api()?;
+    let (id, signal) = (parse_id(&id, "Submission")?, parse_id(&signal, "Signal")?);
+    let input: SignalBody = body(
+        request
+            .json::<serde_json::Value>()
+            .map_err(|_| bad_request("Invalid JSON body."))?,
+    )?;
+    signals::review(&caller.ctx, id, signal, input.status, input.note.as_deref())
+        .await
+        .api()?;
+    ok(json!({ "id": signal, "status": input.status }))
 }
 
 pub async fn update_submission(Params(id): Params<String>, request: Request) -> ApiResult {
