@@ -46,7 +46,11 @@ pub fn document() -> Value {
             "/reports/recruiter": { "get": op("Recruiter pipeline report", "reports:read", "reports") },
             "/me/profile": { "get": op("Read the discovery profile", "profile:read", "job seeker"), "patch": op("Update the discovery profile", "profile:write", "job seeker") },
             "/me/applications": { "get": op("List your applications", "applications:read", "job seeker") },
-            "/me/documents": { "get": op("List career-document metadata", "documents:read", "job seeker") }
+            "/me/documents": { "get": op("List career-document metadata", "documents:read", "job seeker") },
+            "/timesheets": { "get": op("Timesheet approval status per placement and period (quantities only, no rates). Filter with ?period=YYYY-MM-DD (period end).", "timesheets:read", "timesheets") },
+            "/me/timesheets": { "get": op("List your placements and their timesheet periods", "timesheets:write", "job seeker") },
+            "/me/timesheets/{setupId}/{periodEnd}": { "put": op("Save a timesheet draft: {\"days\": [{\"date\", \"quantity\", \"note\"}]}", "timesheets:write", "job seeker") },
+            "/me/timesheets/{setupId}/{periodEnd}/submit": { "post": op("Submit a timesheet for the client's approval", "timesheets:write", "job seeker") }
         }
     })
 }
@@ -71,7 +75,7 @@ pub fn reference_page() -> laravel::http::Response {
     if let Some(paths) = spec["paths"].as_object() {
         for (path, methods) in paths {
             for (method, operation) in methods.as_object().into_iter().flatten() {
-                if ["get", "post", "patch", "delete"].contains(&method.as_str()) {
+                if ["get", "post", "put", "patch", "delete"].contains(&method.as_str()) {
                     rows.push_str(&format!(
                         "<tr><td><code>{}</code></td><td><code>{}</code></td><td>{}</td></tr>",
                         escape(&method.to_uppercase()),

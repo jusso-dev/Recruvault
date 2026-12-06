@@ -17,6 +17,8 @@ export const API_SCOPES = [
     'documents:read',
     'applications:read',
     'match:read',
+    'timesheets:read',
+    'timesheets:write',
 ] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
@@ -31,6 +33,7 @@ export const ORG_API_SCOPES = [
     'submissions:read',
     'submissions:write',
     'match:read',
+    'timesheets:read',
 ] as const satisfies readonly ApiScope[];
 
 export const CANDIDATE_API_SCOPES = [
@@ -38,6 +41,7 @@ export const CANDIDATE_API_SCOPES = [
     'profile:write',
     'documents:read',
     'applications:read',
+    'timesheets:write',
 ] as const satisfies readonly ApiScope[];
 
 /**
@@ -64,6 +68,8 @@ export const SCOPE_DESCRIPTIONS: Record<ApiScope, string> = {
     'documents:read': 'Read career-document metadata',
     'applications:read': 'Read applications',
     'match:read': 'Match candidates',
+    'timesheets:read': 'Read timesheet approval status',
+    'timesheets:write': 'Enter and submit your own timesheets',
 };
 
 export const DEFAULT_KEY_TTL_DAYS = 90;

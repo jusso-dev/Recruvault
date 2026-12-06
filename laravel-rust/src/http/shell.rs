@@ -25,6 +25,9 @@ pub fn org(ctx: &OrgContext) -> Value {
     if ctx.can(Permission::UsersManage) {
         nav.push(item("/dashboard/settings", "Settings", "settings", false));
     }
+    if ctx.can(Permission::ExportData) {
+        nav.push(item("/dashboard/timesheets", "Timesheets", "timesheets", false));
+    }
     json!({
         "brandHref": "/dashboard",
         "workspaceName": ctx.org_name,
@@ -46,6 +49,7 @@ pub fn seeker(ctx: &CandidateContext) -> Value {
             item("/documents", "Career documents", "documents", false),
             item("/wallet", "Profile & credentials", "wallet", false),
             item("/integrations", "API & MCP", "integrations", false),
+            item("/timesheets", "Timesheets", "timesheets", false),
         ],
     })
 }

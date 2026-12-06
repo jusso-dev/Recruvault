@@ -7,6 +7,10 @@ use crate::http::handlers::{
     magic_links, organisations, passkeys, passwords, registrations, roles, seeker, sessions, submissions, vault,
     verification, wallet,
 };
+use crate::http::handlers::{
+    timesheet_approvals, timesheet_board, timesheet_exports, timesheet_reminders, timesheet_revisions,
+    timesheet_setups, timesheet_submissions, timesheets,
+};
 
 pub fn routes(route: &mut Router) {
     route.get("/", landing::show);
@@ -34,6 +38,9 @@ pub fn routes(route: &mut Router) {
         .middleware(laravel::http::middleware::LimitUploads::megabytes(64));
     route.post("/r/{token}/draft", links::save_draft);
     route.get("/r/{token}/done", links::done);
+
+    route.get("/t/{token}", timesheet_approvals::show);
+    route.post("/t/{token}", timesheet_approvals::update);
 
     route.get("/setup", organisations::setup_page);
     route.get("/documents/{id}/view", documents::show);
@@ -135,6 +142,16 @@ pub fn routes(route: &mut Router) {
         route.post("/vault/rotate", vault::rotate);
         route.post("/vault/rotate/cancel", vault::cancel_rotation);
         route.post("/vault/legacy-migration", vault::migrate_legacy);
+
+        route.get("/dashboard/timesheets", timesheet_board::index);
+        route.get("/dashboard/timesheets/export", timesheet_exports::show);
+        route.post("/dashboard/timesheets/reminders", timesheet_reminders::store);
+        route.put("/dashboard/submissions/{id}/timesheet-setup", timesheet_setups::update);
+        route.get("/timesheets", timesheets::index);
+        route.get("/timesheets/{setup}", timesheets::show);
+        route.put("/timesheets/{setup}/{period}", timesheets::update);
+        route.post("/timesheets/{setup}/{period}/submission", timesheet_submissions::store);
+        route.post("/timesheets/{setup}/{period}/revisions", timesheet_revisions::store);
     });
 
     route

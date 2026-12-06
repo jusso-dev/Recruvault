@@ -29,6 +29,10 @@ pub fn invitation_link_token(invitation_id: Uuid) -> (String, String) {
     token("org-invite", invitation_id)
 }
 
+pub fn timesheet_approval_token(approval_id: Uuid) -> (String, String) {
+    token("timesheet-approval", approval_id)
+}
+
 pub fn app_url(path: &str) -> String {
     format!("{}{path}", laravel::config().app.url.trim_end_matches('/'))
 }

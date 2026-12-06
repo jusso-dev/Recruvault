@@ -5,7 +5,7 @@ use laravel::time::{SignedDuration, Timestamp};
 
 pub const LEGACY_SCOPE: &str = "legacy:full";
 
-pub const ALL: [&str; 12] = [
+pub const ALL: [&str; 14] = [
     "reports:read",
     "roles:read",
     "roles:write",
@@ -18,9 +18,11 @@ pub const ALL: [&str; 12] = [
     "documents:read",
     "applications:read",
     "match:read",
+    "timesheets:read",
+    "timesheets:write",
 ];
 
-pub const ORG: [&str; 8] = [
+pub const ORG: [&str; 9] = [
     "reports:read",
     "roles:read",
     "roles:write",
@@ -29,15 +31,22 @@ pub const ORG: [&str; 8] = [
     "submissions:read",
     "submissions:write",
     "match:read",
+    "timesheets:read",
 ];
-pub const CANDIDATE: [&str; 4] = ["profile:read", "profile:write", "documents:read", "applications:read"];
+pub const CANDIDATE: [&str; 5] = [
+    "profile:read",
+    "profile:write",
+    "documents:read",
+    "applications:read",
+    "timesheets:write",
+];
 
 /// Read-only reporting keys for common agent tasks.
 pub const REPORTING: [&str; 2] = ["reports:read", "roles:read"];
 pub const CANDIDATE_READ: [&str; 3] = ["profile:read", "documents:read", "applications:read"];
 
 /// Scopes whose every use is written to the audit trail with the key ID.
-pub const AUDITED: [&str; 7] = [
+pub const AUDITED: [&str; 8] = [
     "roles:write",
     "jd:write",
     "invitations:send",
@@ -45,6 +54,7 @@ pub const AUDITED: [&str; 7] = [
     "submissions:write",
     "profile:write",
     "match:read",
+    "timesheets:write",
 ];
 
 pub fn description(scope: &str) -> &'static str {
@@ -61,6 +71,8 @@ pub fn description(scope: &str) -> &'static str {
         "documents:read" => "Read career-document metadata",
         "applications:read" => "Read applications",
         "match:read" => "Match candidates",
+        "timesheets:read" => "Read timesheet approval status",
+        "timesheets:write" => "Enter and submit your own timesheets",
         _ => "",
     }
 }

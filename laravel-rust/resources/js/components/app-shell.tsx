@@ -8,6 +8,7 @@ import {
     Files,
     LayoutDashboard,
     BellRing,
+    CalendarClock,
     Settings2,
     type LucideIcon,
     WalletCards,
@@ -25,7 +26,8 @@ export type AppNavIcon =
     | 'wallet'
     | 'roles'
     | 'integrations'
-    | 'alerts';
+    | 'alerts'
+    | 'timesheets';
 
 export interface AppNavItem {
     href: string;
@@ -44,6 +46,7 @@ const ICONS: Record<AppNavIcon, LucideIcon> = {
     roles: BriefcaseBusiness,
     integrations: Braces,
     alerts: BellRing,
+    timesheets: CalendarClock,
 };
 
 function initials(name: string) {
