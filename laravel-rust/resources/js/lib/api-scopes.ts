@@ -20,6 +20,7 @@ export const API_SCOPES = [
     'register:read',
     'placements:read',
     'placements:write',
+    'references:read',
 ] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
@@ -37,6 +38,7 @@ export const ORG_API_SCOPES = [
     'register:read',
     'placements:read',
     'placements:write',
+    'references:read',
 ] as const satisfies readonly ApiScope[];
 
 export const CANDIDATE_API_SCOPES = [
@@ -73,6 +75,7 @@ export const SCOPE_DESCRIPTIONS: Record<ApiScope, string> = {
     'register:read': 'Read the automated-decision register',
     'placements:read': 'Read placement compliance records',
     'placements:write': 'Change placement records and margin schedules',
+    'references:read': 'Read reference-check status and responses (never referee contact details)',
 };
 
 export const DEFAULT_KEY_TTL_DAYS = 90;

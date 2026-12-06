@@ -11,6 +11,7 @@ use laravel::time::{SignedDuration, Timestamp};
 use crate::audit::{self, Entry};
 use crate::crypto::keys;
 use crate::documents::deletion;
+use crate::domain::references;
 use crate::models::ActorType;
 
 /// Under purge-on-close, a role that never closes or expires is still capped at this many days
@@ -125,6 +126,9 @@ async fn purge_submission_rows(submission_id: Uuid, erasure_id: Uuid) -> laravel
             .update()
             .await?;
         scrub_audit_network_data("link_responder", &token.to_string()).await?;
+    }
+    for referee_link in references::purge_for_submission(submission_id).await? {
+        scrub_audit_network_data("link_responder", &referee_link.to_string()).await?;
     }
     let at = now();
     db::query!("UPDATE submissions SET purged_at = {at}, responder_email = NULL WHERE id = {submission_id}")

@@ -317,7 +317,8 @@ pub async fn roles(Authenticated(user): Authenticated<User>, Query(query): Query
     let responses = db::query!(
         "SELECT s.id, s.request_id, CASE WHEN s.status = 'declined' AND EXISTS (SELECT 1 FROM courtesy_messages m WHERE m.submission_id = s.id AND m.kind = 'not_progressing' AND m.status = 'scheduled') THEN 'under_review' ELSE s.status END AS status, GREATEST(s.updated_at, COALESCE(s.submitted_at, s.created_at),
                   COALESCE((SELECT max(m.sent_at) FROM courtesy_messages m WHERE m.submission_id = s.id AND m.status = 'sent'
-                              AND m.kind IN ('in_progress', 'not_progressing')), s.created_at)) AS last_update_at
+                              AND m.kind IN ('in_progress', 'not_progressing')), s.created_at)) AS last_update_at,
+                  EXISTS (SELECT 1 FROM reference_requests rr WHERE rr.submission_id = s.id) AS references_requested
          FROM submissions s WHERE s.candidate_account_id = {account}"
     )
         .select()
@@ -325,7 +326,7 @@ pub async fn roles(Authenticated(user): Authenticated<User>, Query(query): Query
     let responded: HashSet<Uuid> = responses.iter().filter_map(|r| r.try_get("request_id").ok()).collect();
     let pricing = crate::domain::rfq::shared_with_candidate(account).await?;
     let invited = ids(
-        db::query!("SELECT request_id FROM access_tokens WHERE recipient_email = {email}")
+        db::query!("SELECT request_id FROM access_tokens WHERE recipient_email = {email} AND purpose = 'request_link'")
             .select()
             .await?,
         "request_id",
@@ -414,6 +415,7 @@ pub async fn roles(Authenticated(user): Authenticated<User>, Query(query): Query
                     "id": id, "status": s.try_get::<String>("status").ok(),
                     "lastUpdateAt": s.try_get::<Timestamp>("last_update_at").ok(),
                     "pricing": id.and_then(|id| pricing.get(&id)),
+                    "referencesRequested": s.try_get::<bool>("references_requested").unwrap_or(false),
                 })
             }),
             "rateSummary": response.and_then(|s| s.try_get::<Uuid>("id").ok()).and_then(|id| rate_summaries.get(&id)),

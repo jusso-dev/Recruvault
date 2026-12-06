@@ -178,6 +178,18 @@ pub static REGISTRY: &[SystemProcess] = &[
 /// Automation that touches personal information but makes no decision about a person.
 pub static NOT_DECISIONS: &[(&str, &str)] = &[
     (
+        "job:references.deliver-link",
+        "Emails a referee the secure link for a reference the candidate nominated them for.",
+    ),
+    (
+        "job:references.reminder",
+        "Reminds a referee who has not yet responded. The recruiter reads and weighs every reference themselves.",
+    ),
+    (
+        "schedule:referee-reminders",
+        "Finds referees due a reminder for the job above.",
+    ),
+    (
         "job:courtesy.send-message",
         "Sends a courtesy update (still in progress, or not progressing after a recruiter declined) and reminds reviewers to respond. It reports a decision a person already made, or prompts a person to make one; it decides nothing itself.",
     ),

@@ -492,11 +492,15 @@ pub async fn revoke_link(ctx: &OrgContext, access_token_id: Uuid) -> laravel::Re
     let org = ctx.org_id;
     let row = db::query!(
         "SELECT t.consumed_at IS NOT NULL AS consumed, t.revoked_at IS NOT NULL AS revoked, t.request_id, r.created_by
-         FROM access_tokens t JOIN requests r ON r.id = t.request_id WHERE t.id = {access_token_id} AND r.org_id = {org}"
+         FROM access_tokens t JOIN requests r ON r.id = t.request_id
+         WHERE t.id = {access_token_id} AND r.org_id = {org} AND t.purpose = 'request_link'"
     )
     .select_one()
     .await?
-    .filter(|r| r.try_get::<String>("created_by").is_ok_and(|by| can_manage_request(ctx, &by)))
+    .filter(|r| {
+        r.try_get::<String>("created_by")
+            .is_ok_and(|by| can_manage_request(ctx, &by))
+    })
     .ok_or_else(|| laravel::abort_with(404, "Link not found."))?;
     if row.try_get::<bool>("consumed")? {
         return Err(laravel::abort_with(409, "This link has already been completed."));

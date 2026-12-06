@@ -1,5 +1,6 @@
 import { ActionForm } from '@/components/action-form';
 import { AppShell, type Shell } from '@/components/app-shell';
+import { ReferenceChecksCard, type ReferenceChecks } from '@/components/reference-checks';
 import { waitingOn, type WaitingReviewer } from '@/components/courtesy';
 import { DuplicateBadge, RepresentationBadge, type RepresentationStatus } from '@/components/representation';
 import { SubmissionClearanceCard, type SubmissionClearance } from '@/components/clearance';
@@ -60,6 +61,8 @@ interface Props {
         sentAt: string | null;
     }[];
     waitingOnReviewers: WaitingReviewer[];
+    references: ReferenceChecks;
+    canRequestReferences: boolean;
 }
 
 const COURTESY_KIND: Record<string, string> = {
@@ -105,6 +108,8 @@ export default function ShowSubmission({
     myNote,
     courtesyLog,
     waitingOnReviewers,
+    references,
+    canRequestReferences,
 }: Props) {
     const held = courtesyLog.some((entry) => entry.kind === 'not_progressing' && entry.status === 'scheduled');
     return (
@@ -377,6 +382,10 @@ export default function ShowSubmission({
                             </ul>
                         </CardContent>
                     </Card>
+                )}
+
+                {!submission.purgedAt && (
+                    <ReferenceChecksCard checks={references} canRequest={canSetStatus && canRequestReferences} />
                 )}
 
                 {shares.length > 0 && (

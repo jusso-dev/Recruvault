@@ -5,7 +5,7 @@ use laravel::time::{SignedDuration, Timestamp};
 
 pub const LEGACY_SCOPE: &str = "legacy:full";
 
-pub const ALL: [&str; 15] = [
+pub const ALL: [&str; 16] = [
     "reports:read",
     "roles:read",
     "roles:write",
@@ -21,9 +21,10 @@ pub const ALL: [&str; 15] = [
     "register:read",
     "placements:read",
     "placements:write",
+    "references:read",
 ];
 
-pub const ORG: [&str; 11] = [
+pub const ORG: [&str; 12] = [
     "reports:read",
     "roles:read",
     "roles:write",
@@ -35,6 +36,7 @@ pub const ORG: [&str; 11] = [
     "register:read",
     "placements:read",
     "placements:write",
+    "references:read",
 ];
 pub const CANDIDATE: [&str; 4] = ["profile:read", "profile:write", "documents:read", "applications:read"];
 
@@ -43,7 +45,7 @@ pub const REPORTING: [&str; 2] = ["reports:read", "roles:read"];
 pub const CANDIDATE_READ: [&str; 3] = ["profile:read", "documents:read", "applications:read"];
 
 /// Scopes whose every use is written to the audit trail with the key ID.
-pub const AUDITED: [&str; 9] = [
+pub const AUDITED: [&str; 10] = [
     "roles:write",
     "jd:write",
     "invitations:send",
@@ -53,6 +55,7 @@ pub const AUDITED: [&str; 9] = [
     "match:read",
     "placements:read",
     "placements:write",
+    "references:read",
 ];
 
 pub fn description(scope: &str) -> &'static str {
@@ -72,6 +75,7 @@ pub fn description(scope: &str) -> &'static str {
         "register:read" => "Read the automated-decision register",
         "placements:read" => "Read placement compliance records",
         "placements:write" => "Change placement records and margin schedules",
+        "references:read" => "Read reference-check status and responses (never referee contact details)",
         _ => "",
     }
 }

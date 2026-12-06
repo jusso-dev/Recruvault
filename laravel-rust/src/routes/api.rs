@@ -61,6 +61,7 @@ pub fn routes(route: &mut Router) {
             route.patch("/margin-steps/{id}", api_placements::update_step);
             route.get("/submissions/{id}/signals", api_v1::submission_signals);
             route.patch("/submissions/{id}/signals/{signal}", api_v1::update_submission_signal);
+            route.get("/submissions/{id}/references", api_v1::submission_references);
         });
 
     route.fallback(async || (StatusCode::NOT_FOUND, Json(json!({ "error": "Not found." }))));

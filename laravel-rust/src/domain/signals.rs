@@ -650,60 +650,15 @@ pub async fn review(
 
 // --- Referee email domains (for W7) ----------------------------------------------------------
 
-/// Free and ISP webmail domains common in Australia. A referee writing from one of these, for an
-/// employer with its own domain, is worth a check. Reference checks (W7) use this; there are no
-/// referee fields yet.
-const FREE_WEBMAIL: [&str; 40] = [
-    "gmail.com",
-    "googlemail.com",
-    "outlook.com",
-    "outlook.com.au",
-    "hotmail.com",
-    "hotmail.com.au",
-    "live.com",
-    "live.com.au",
-    "msn.com",
-    "yahoo.com",
-    "yahoo.com.au",
-    "ymail.com",
-    "rocketmail.com",
-    "icloud.com",
-    "me.com",
-    "mac.com",
-    "aol.com",
-    "proton.me",
-    "protonmail.com",
-    "pm.me",
-    "gmx.com",
-    "gmx.net",
-    "mail.com",
-    "zoho.com",
-    "yandex.com",
-    "fastmail.com",
-    "fastmail.fm",
-    "tutanota.com",
-    "hey.com",
-    "qq.com",
-    "163.com",
-    "bigpond.com",
-    "bigpond.net.au",
-    "optusnet.com.au",
-    "iinet.net.au",
-    "tpg.com.au",
-    "internode.on.net",
-    "westnet.com.au",
-    "dodo.com.au",
-    "aussiebroadband.com.au",
-];
-
 pub fn email_domain(email: &str) -> Option<String> {
     let (_, domain) = email.trim().rsplit_once('@')?;
     let domain = domain.trim().trim_end_matches('.').to_lowercase();
     (!domain.is_empty()).then_some(domain)
 }
 
+/// One webmail list for the whole app: see `domain::email_domains`.
 pub fn is_free_webmail(domain: &str) -> bool {
-    FREE_WEBMAIL.contains(&domain.trim().trim_end_matches('.').to_lowercase().as_str())
+    crate::domain::email_domains::is_webmail(&format!("x@{}", domain.trim()))
 }
 
 fn edit_distance(a: &str, b: &str) -> usize {

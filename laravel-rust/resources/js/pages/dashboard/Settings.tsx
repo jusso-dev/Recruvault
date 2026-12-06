@@ -3,7 +3,18 @@ import { ApiKeysManager, type ApiKeyRow } from '@/components/api-keys-manager';
 import { AppShell, type Shell } from '@/components/app-shell';
 import { BackupSettings, type BackupConfig, type BackupRun } from '@/components/backup-settings';
 import { CourtesySettingsCard, type CourtesySettings } from '@/components/courtesy';
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Label, Select } from '@/components/ui';
+import {
+    Badge,
+    Button,
+    ButtonLink,
+    Card,
+    CardContent,
+    CardHeader,
+    CardTitle,
+    Input,
+    Label,
+    Select,
+} from '@/components/ui';
 
 interface Props {
     shell: Shell;
@@ -133,6 +144,18 @@ export default function Settings({
                                 </ActionForm>
                             </div>
                         )}
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Reference check questions</CardTitle>
+                    </CardHeader>
+                    <CardContent className="flex flex-wrap items-center justify-between gap-3 text-sm text-stone-600">
+                        <p>Choose the structured questions referees answer for your organisation.</p>
+                        <ButtonLink href="/dashboard/settings/reference-questions" variant="secondary" size="sm">
+                            Edit questions
+                        </ButtonLink>
                     </CardContent>
                 </Card>
 

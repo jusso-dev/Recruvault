@@ -11,6 +11,7 @@ use crate::access::guards;
 use crate::access::rbac::Permission;
 use crate::audit::{self, Entry};
 use crate::crypto::keys::KeyMaterial;
+use crate::domain::references;
 use crate::domain::retention;
 use crate::domain::review::load_for_review;
 use crate::domain::{clearance, courtesy, requests};
@@ -24,6 +25,7 @@ pub async fn show(
 ) -> laravel::Result<Page> {
     let (ctx, vault) = guards::require_unlocked_org(Some(&user), None).await?;
     let vault_crk = vault.crk.clone();
+    let references = references::recruiter_view(&ctx, id, &KeyMaterial::crk(vault.crk.clone())).await?;
     let review = load_for_review(&ctx, id, vault.crk.clone()).await?;
     let clearance = clearance::for_submission(id, &review.request, &ctx.org_name, &KeyMaterial::crk(vault.crk)).await?;
     let org = ctx.org_id;
@@ -139,6 +141,8 @@ pub async fn show(
             myNote => my_note,
             courtesyLog => courtesy_log,
             waitingOnReviewers => waiting,
+            references => references,
+            canRequestReferences => ctx.can(Permission::SubmissionsViewOwn),
         },
     ))
 }

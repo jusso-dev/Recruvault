@@ -15,7 +15,9 @@ use crate::documents::watermark;
 use crate::domain::links;
 use crate::domain::review::can_view_org_document;
 use crate::http::RequestMeta;
-use crate::models::{AccessToken, ActorType, Document, JobRequest, ScanStatus, User, ViewMode, WalletDocument};
+use crate::models::{
+    AccessToken, ActorType, Document, JobRequest, ScanStatus, TokenPurpose, User, ViewMode, WalletDocument,
+};
 
 #[laravel::query]
 pub struct ViewQuery {
@@ -110,7 +112,7 @@ async fn responder_access(cookie: Option<String>, doc: &Document, download: bool
     };
     let Some(token) = AccessToken::find(token_id)
         .await?
-        .filter(|t| t.verified_at.is_some() && t.revoked_at.is_none())
+        .filter(|t| t.verified_at.is_some() && t.revoked_at.is_none() && t.purpose == TokenPurpose::RequestLink)
     else {
         return Ok(None);
     };

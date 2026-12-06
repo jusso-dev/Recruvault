@@ -15,6 +15,7 @@ use crate::http::handlers::{
     labour_hire_licences, placement_exports, placement_margin_steps, placement_shares, placements,
 };
 use crate::http::handlers::{must_haves, submission_signals};
+use crate::http::handlers::{referee_links, referees, reference_requests, reference_templates};
 use crate::http::handlers::{representation_consents, role_representation};
 
 pub fn routes(route: &mut Router) {
@@ -43,6 +44,14 @@ pub fn routes(route: &mut Router) {
         .middleware(laravel::http::middleware::LimitUploads::megabytes(64));
     route.post("/r/{token}/draft", links::save_draft);
     route.get("/r/{token}/done", links::done);
+
+    route.get("/ref/done", referee_links::done);
+    route.get("/ref/{token}", referee_links::show);
+    route.post("/ref/{token}/code", referee_links::send_code);
+    route.post("/ref/{token}/verify", referee_links::verify);
+    route.get("/ref/{token}/respond", referee_links::respond);
+    route.post("/ref/{token}/respond", referee_links::submit);
+    route.post("/ref/{token}/decline", referee_links::decline);
 
     route.get("/setup", organisations::setup_page);
     route.get("/documents/{id}/view", documents::show);
@@ -220,6 +229,16 @@ pub fn routes(route: &mut Router) {
         );
         route.put("/dashboard/settings/courtesy", courtesy_settings::update);
         route.post("/dashboard/submissions/{id}/feedback", submission_feedback::store);
+        route.post(
+            "/dashboard/submissions/{id}/reference-requests",
+            reference_requests::store,
+        );
+        route.get("/dashboard/settings/reference-questions", reference_templates::edit);
+        route.put("/dashboard/settings/reference-questions", reference_templates::update);
+        route.delete("/dashboard/settings/reference-questions", reference_templates::destroy);
+        route.get("/applications/{id}/referees", referees::index);
+        route.post("/applications/{id}/referees", referees::store);
+        route.delete("/referees/{id}", referees::destroy);
     });
 
     route
