@@ -370,9 +370,14 @@ pub async fn set_submission_status(ctx: &OrgContext, submission_id: Uuid, status
     crate::domain::representation::guard_progression(ctx, &submission, &request, status).await?;
 
     let now: Timestamp = laravel::now().into();
-    db::query!("UPDATE submissions SET status = {status}, updated_at = {now} WHERE id = {submission_id}")
-        .update()
-        .await?;
+    db::transaction(async |_| {
+        crate::domain::rfq::assert_slot_available(request.id, submission_id, status).await?;
+        db::query!("UPDATE submissions SET status = {status}, updated_at = {now} WHERE id = {submission_id}")
+            .update()
+            .await?;
+        Ok(())
+    })
+    .await?;
 
     let contributors =
         crate::domain::automation::contributors_to_submission(request.id, submission.candidate_account_id).await?;

@@ -19,6 +19,53 @@ fn op(summary: &str, scope: &str, tag: &str) -> Value {
     })
 }
 
+fn with_body(mut operation: Value, schema: Value) -> Value {
+    operation["requestBody"] = json!({ "required": true, "content": { "application/json": { "schema": schema } } });
+    operation
+}
+
+fn rfq_put() -> Value {
+    with_body(
+        op("Create or replace a role's BuyICT RFQ details", "roles:write", "rfq"),
+        json!({
+            "type": "object",
+            "properties": {
+                "isRfq": { "type": "boolean", "default": true },
+                "buyerAgency": { "type": "string" },
+                "closesAt": { "type": "string", "format": "date-time", "description": "UTC instant. Or send closesOn/closesTime in Canberra time." },
+                "closesOn": { "type": "string", "format": "date", "description": "Closing date in Canberra (Australia/Sydney) time." },
+                "closesTime": { "type": "string", "pattern": "^\\d{2}:\\d{2}$", "description": "Canberra time, 24-hour. Defaults to 23:59." },
+                "maxCandidates": { "type": "integer", "minimum": 1, "maximum": 20 },
+                "apsLevel": { "type": "string", "enum": crate::domain::rfq::APS_LEVELS },
+                "clearance": { "type": "string" },
+                "hoursTerm": { "type": "string" },
+                "criteria": { "type": "array", "maxItems": 12, "items": { "type": "object", "required": ["text"], "properties": {
+                    "id": { "type": "string", "format": "uuid" }, "text": { "type": "string" }, "wordLimit": { "type": "integer", "minimum": 1 }
+                } } }
+            }
+        }),
+    )
+}
+
+fn pricing_put() -> Value {
+    with_body(
+        op("Set a candidate's RFQ pricing pack", "submissions:write", "rfq"),
+        json!({
+            "type": "object",
+            "required": ["payRate", "marginKind", "marginValue"],
+            "properties": {
+                "payRate": { "type": "string", "description": "Dollars, like \"85.50\". Stored as integer cents." },
+                "rateUnit": { "type": "string", "enum": ["hour", "day"] },
+                "marginKind": { "type": "string", "enum": ["percent", "amount"] },
+                "marginValue": { "type": "string", "description": "A percentage (\"12.5\") or dollars (\"10.00\")." },
+                "gstNote": { "type": "string" },
+                "engagementEnd": { "type": "string", "format": "date" },
+                "sharedWithCandidate": { "type": "boolean", "description": "Show the candidate their rate, margin, and end date (DMP2 transparency)." }
+            }
+        }),
+    )
+}
+
 pub fn document() -> Value {
     let app_url = laravel::config().app.url.trim_end_matches('/').to_owned();
     json!({
@@ -48,7 +95,9 @@ pub fn document() -> Value {
             "/me/profile": { "get": op("Read the discovery profile", "profile:read", "job seeker"), "patch": op("Update the discovery profile", "profile:write", "job seeker") },
             "/me/applications": { "get": op("List your applications", "applications:read", "job seeker") },
             "/me/documents": { "get": op("List career-document metadata", "documents:read", "job seeker") },
-            "/automation-register": { "get": op("Read the APP 1.7 automated-decision register and latest disclosure", "register:read", "compliance") }
+            "/automation-register": { "get": op("Read the APP 1.7 automated-decision register and latest disclosure", "register:read", "compliance") },
+            "/requests/{id}/rfq": { "get": op("Read a role's BuyICT RFQ details, countdown, and slots used", "roles:read", "rfq"), "put": rfq_put() },
+            "/submissions/{id}/pricing": { "get": op("Read a candidate's RFQ pricing pack (cents)", "submissions:read", "rfq"), "put": pricing_put() }
         }
     })
 }

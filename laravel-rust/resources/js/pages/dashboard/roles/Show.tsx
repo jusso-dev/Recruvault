@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 
 import { ActionForm } from '@/components/action-form';
 import { AppShell, type Shell } from '@/components/app-shell';
+import { RfqCountdownBadge, RfqFields, SlotsUsed, type Rfq } from '@/components/rfq';
 import {
     Badge,
     Button,
@@ -53,9 +54,22 @@ interface Props {
     }[];
     canSend: boolean;
     canExport: boolean;
+    rfq: Rfq | null;
+    apsLevels: string[];
 }
 
-export default function ShowRole({ shell, role, fields, submissions, deliveries, canSend, canExport }: Props) {
+export default function ShowRole({
+    shell,
+    role,
+    fields,
+    submissions,
+    deliveries,
+    canSend,
+    canExport,
+    rfq,
+    apsLevels,
+}: Props) {
+    const isRfq = rfq?.isRfq ?? false;
     return (
         <AppShell title={role.title} shell={shell}>
             <div className="space-y-6">
@@ -78,6 +92,16 @@ export default function ShowRole({ shell, role, fields, submissions, deliveries,
                     </div>
                     <div className="flex items-center gap-2">
                         <Badge variant={statusBadgeVariant(role.status)}>{role.status.replace('_', ' ')}</Badge>
+                        {canExport && isRfq && (
+                            <a
+                                href={`/dashboard/requests/${role.id}/rfq-pack`}
+                                target="_blank"
+                                rel="noopener"
+                                className="inline-flex h-8 items-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-800 shadow-sm hover:bg-stone-50"
+                            >
+                                RFQ response pack
+                            </a>
+                        )}
                         {canExport && (
                             <>
                                 <a
@@ -96,6 +120,88 @@ export default function ShowRole({ shell, role, fields, submissions, deliveries,
                         )}
                     </div>
                 </div>
+
+                {rfq && isRfq && (
+                    <Card>
+                        <CardHeader className="flex flex-wrap items-center justify-between gap-2">
+                            <CardTitle>BuyICT RFQ</CardTitle>
+                            <div className="flex flex-wrap items-center gap-2">
+                                {rfq.countdown ? (
+                                    <RfqCountdownBadge countdown={rfq.countdown} />
+                                ) : (
+                                    <Badge>No closing time set</Badge>
+                                )}
+                                <SlotsUsed used={rfq.slotsUsed} max={rfq.maxCandidates} />
+                            </div>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                                {[
+                                    ['Buyer agency', rfq.buyerAgency],
+                                    ['APS level', rfq.apsLevel],
+                                    ['Clearance', rfq.clearance],
+                                    ['Hours and term', rfq.hoursTerm],
+                                ].map(([label, value]) => (
+                                    <div
+                                        key={label}
+                                        className="flex justify-between gap-3 border-b border-stone-100 py-1"
+                                    >
+                                        <dt className="text-stone-500">{label}</dt>
+                                        <dd className="text-right text-stone-900">{value || 'Not set'}</dd>
+                                    </div>
+                                ))}
+                            </dl>
+                            {rfq.criteria.length > 0 && (
+                                <div>
+                                    <h3 className="text-sm font-medium text-stone-700">Selection criteria</h3>
+                                    <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm">
+                                        {rfq.criteria.map((c) => (
+                                            <li key={c.id}>
+                                                {c.text}
+                                                {c.wordLimit && (
+                                                    <span className="ml-1 text-xs text-stone-500">
+                                                        ({c.wordLimit} words max)
+                                                    </span>
+                                                )}
+                                            </li>
+                                        ))}
+                                    </ol>
+                                </div>
+                            )}
+                            {canSend && (
+                                <details className="rounded-md border border-stone-200">
+                                    <summary className="cursor-pointer px-3 py-2 text-sm font-medium">
+                                        Edit RFQ details
+                                    </summary>
+                                    <div className="border-t border-stone-100 p-3">
+                                        <ActionForm action={`/dashboard/requests/${role.id}/rfq`} method="put">
+                                            <RfqFields initial={rfq} apsLevels={apsLevels} />
+                                            <Button type="submit" className="mt-4">
+                                                Save RFQ details
+                                            </Button>
+                                        </ActionForm>
+                                    </div>
+                                </details>
+                            )}
+                        </CardContent>
+                    </Card>
+                )}
+
+                {canSend && !rfq && (
+                    <details className="rounded-lg border border-stone-200 bg-white">
+                        <summary className="cursor-pointer px-5 py-3 text-sm font-medium">
+                            This is a BuyICT/panel RFQ
+                        </summary>
+                        <div className="border-t border-stone-100 p-5">
+                            <ActionForm action={`/dashboard/requests/${role.id}/rfq`} method="put">
+                                <RfqFields apsLevels={apsLevels} />
+                                <Button type="submit" className="mt-4">
+                                    Save RFQ details
+                                </Button>
+                            </ActionForm>
+                        </div>
+                    </details>
+                )}
 
                 <div className="grid gap-6 lg:grid-cols-2">
                     <Card>
@@ -270,9 +376,21 @@ export default function ShowRole({ shell, role, fields, submissions, deliveries,
                                                 </span>
                                             </Link>
                                         )}
-                                        <Badge variant={statusBadgeVariant(s.status)}>
-                                            {s.status === 'started' ? 'In progress' : applicationStatusLabel(s.status)}
-                                        </Badge>
+                                        <span className="flex items-center gap-2">
+                                            {isRfq && s.status !== 'started' && !s.purged && (
+                                                <Link
+                                                    href={`/dashboard/submissions/${s.id}/rfq`}
+                                                    className="text-xs font-medium text-accent underline-offset-2 hover:underline"
+                                                >
+                                                    RFQ response
+                                                </Link>
+                                            )}
+                                            <Badge variant={statusBadgeVariant(s.status)}>
+                                                {s.status === 'started'
+                                                    ? 'In progress'
+                                                    : applicationStatusLabel(s.status)}
+                                            </Badge>
+                                        </span>
                                     </li>
                                 ))}
                             </ul>

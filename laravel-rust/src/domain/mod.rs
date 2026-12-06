@@ -11,5 +11,6 @@ pub mod requests;
 pub mod responses;
 pub mod retention;
 pub mod review;
+pub mod rfq;
 pub mod tokens;
 pub mod wallet;

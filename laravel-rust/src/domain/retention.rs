@@ -89,6 +89,7 @@ async fn purge_submission_rows(submission_id: Uuid, erasure_id: Uuid) -> laravel
     db::query!("DELETE FROM submission_documents WHERE submission_id = {submission_id}")
         .delete()
         .await?;
+    crate::domain::rfq::purge_submission(submission_id).await?;
     for doc in &docs {
         if let Some(dek_id) = doc.try_get::<Option<Uuid>>("dek_id")? {
             keys::shred_data_key(dek_id).await?;

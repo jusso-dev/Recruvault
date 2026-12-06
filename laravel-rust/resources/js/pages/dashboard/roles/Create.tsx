@@ -1,8 +1,10 @@
 import { Link, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 
 import { ActionForm } from '@/components/action-form';
 import { AppShell, type Shell } from '@/components/app-shell';
 import { FieldError } from '@/components/field-error';
+import { RfqFields } from '@/components/rfq';
 import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label, Select, Textarea } from '@/components/ui';
 
 interface TemplateDefinition {
@@ -32,9 +34,19 @@ interface Props {
     canManageTemplates: boolean;
     roleFields: { key: string; label: string; helpText: string }[];
     defaultKeys: string[];
+    apsLevels: string[];
 }
 
-export default function CreateRole({ shell, templates, selected, canManageTemplates, roleFields, defaultKeys }: Props) {
+export default function CreateRole({
+    shell,
+    templates,
+    selected,
+    canManageTemplates,
+    roleFields,
+    defaultKeys,
+    apsLevels,
+}: Props) {
+    const [isRfq, setIsRfq] = useState(false);
     const errors = usePage().props.errors as Record<string, string> | undefined;
     const def = selected?.definition;
     const selectedKeys = new Set(def?.libraryKeys ?? []);
@@ -304,6 +316,29 @@ export default function CreateRole({ shell, templates, selected, canManageTempla
                                 </div>
                                 <FieldError message={errors?.fields} />
                             </fieldset>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Panel RFQ</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <label className="flex items-center gap-2 text-sm font-medium">
+                                <input
+                                    type="checkbox"
+                                    name="is_rfq"
+                                    checked={isRfq}
+                                    onChange={(e) => setIsRfq(e.target.checked)}
+                                    aria-controls="rfqPanel"
+                                />
+                                This is a BuyICT/panel RFQ
+                            </label>
+                            {isRfq && (
+                                <div id="rfqPanel">
+                                    <RfqFields apsLevels={apsLevels} />
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
 

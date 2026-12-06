@@ -20,6 +20,18 @@ import {
 import { applicationStatusLabel, canWithdrawApplication } from '@/lib/application-status';
 import { formatSalaryRange, roleMetadataLabel } from '@/lib/role-metadata';
 
+interface SharedPricing {
+    payRateCents: number;
+    rateUnit: string;
+    marginCents: number;
+    chargeRateCents: number;
+    engagementEnd: string | null;
+    gstNote: string | null;
+}
+
+const money = (cents: number) =>
+    new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(cents / 100);
+
 interface Role {
     id: string;
     title: string;
@@ -36,7 +48,7 @@ interface Role {
     expiresAt: string | null;
     createdAt: string;
     saved: boolean;
-    response: { id: string; status: string } | null;
+    response: { id: string; status: string; pricing?: SharedPricing | null } | null;
     matchScore: number | null;
 }
 
@@ -80,6 +92,35 @@ function RoleRow({ role: request }: { role: Role }) {
                     {request.expiresAt && <span>Closes {new Date(request.expiresAt).toLocaleDateString('en-AU')}</span>}
                     {myResponse && <span>{applicationStatusLabel(myResponse.status)}</span>}
                 </div>
+                {myResponse?.pricing && (
+                    <div className="mt-2 max-w-xl rounded-md border border-stone-200 bg-stone-50 p-2 text-xs">
+                        <p className="font-medium text-stone-700">
+                            Your engagement terms (shared under the BuyICT pricing-transparency rules)
+                        </p>
+                        <dl className="tnum mt-1 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5">
+                            <dt className="text-stone-500">Your pay rate</dt>
+                            <dd>
+                                {money(myResponse.pricing.payRateCents)} per {myResponse.pricing.rateUnit}
+                            </dd>
+                            <dt className="text-stone-500">Recruiter margin</dt>
+                            <dd>
+                                {money(myResponse.pricing.marginCents)} per {myResponse.pricing.rateUnit}
+                            </dd>
+                            <dt className="text-stone-500">Rate charged to the buyer</dt>
+                            <dd>
+                                {money(myResponse.pricing.chargeRateCents)} per {myResponse.pricing.rateUnit}
+                            </dd>
+                            <dt className="text-stone-500">Engagement end date</dt>
+                            <dd>
+                                {myResponse.pricing.engagementEnd
+                                    ? new Date(`${myResponse.pricing.engagementEnd}T00:00:00`).toLocaleDateString(
+                                          'en-AU',
+                                      )
+                                    : 'Not set yet'}
+                            </dd>
+                        </dl>
+                    </div>
+                )}
             </div>
             <div className="flex items-center gap-2">
                 {request.matchScore != null && <Badge variant="green">{request.matchScore}% alert match</Badge>}
