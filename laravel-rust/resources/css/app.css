@@ -1,14 +1,91 @@
 @import 'tailwindcss';
 
-@source '../js';
+@source "../js";
+@source not "../../src";
+@source not "../../storage";
+@source not "../../target";
 
-@source not '../../src';
-@source not '../../storage';
-@source not '../../target';
+/*
+ * "The Compliance Ledger" — a warm, paper-tinted enterprise theme.
+ *
+ * Neutrals ride Tailwind's warm `stone` ramp; the single brand accent is a
+ * deep oxblood, reserved for active navigation, links, focus rings, selection,
+ * and the brand mark (never decoration). Light-only: the product ships no
+ * dark-mode variants, so we do not honour prefers-color-scheme.
+ */
+:root {
+    --background: oklch(0.985 0.006 75); /* warm paper */
+    --foreground: oklch(0.24 0.014 60); /* warm ink */
+    --surface: oklch(0.995 0.003 75); /* lifted ledger sheet, still warm */
 
-@theme {
-    --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+    /* Oxblood accent family */
+    --color-accent: oklch(0.46 0.132 24);
+    --color-accent-hover: oklch(0.4 0.13 24);
+    --color-accent-fg: oklch(0.985 0.006 75);
+    --color-accent-tint: oklch(0.955 0.028 30);
+    --color-accent-tint-border: oklch(0.88 0.05 28);
+}
+
+@theme inline {
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-white: var(--surface);
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --color-accent: var(--color-accent);
+    --color-accent-hover: var(--color-accent-hover);
+    --color-accent-fg: var(--color-accent-fg);
+    --color-accent-tint: var(--color-accent-tint);
+    --color-accent-tint-border: var(--color-accent-tint-border);
+}
+
+/*
+ * Base rules in @layer base so page-level Tailwind utilities still win.
+ */
+@layer base {
+    body {
+        background: var(--background);
+        color: var(--foreground);
+        font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+    }
+    /* Ledgers are read as data: numbers and identifiers align on tabular figures. */
+    table,
+    .tnum {
+        font-variant-numeric: tabular-nums;
+        font-feature-settings: 'tnum' 1;
+    }
+    ::selection {
+        background: var(--color-accent-tint);
+        color: var(--color-accent);
+    }
+}
+
+.tone-review {
+    background-color: oklch(0.68 0.13 235);
+}
+.tone-shortlisted {
+    background-color: oklch(0.77 0.14 80);
+}
+.tone-interview {
+    background-color: oklch(0.63 0.16 48);
+}
+.tone-offer {
+    background-color: oklch(0.67 0.12 115);
+}
+.tone-placed {
+    background-color: oklch(0.62 0.15 155);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+    }
 }

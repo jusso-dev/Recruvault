@@ -2,10 +2,10 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::{PreventRequestForgery, Throttle, ValidateSignature};
 use laravel::prelude::*;
 
-use crate::http::handlers::{magic_links, passkeys, passwords, registrations, sessions, vault, verification, welcome};
+use crate::http::handlers::{landing, magic_links, passkeys, passwords, registrations, sessions, vault, verification};
 
 pub fn routes(route: &mut Router) {
-    route.get("/", welcome::show);
+    route.get("/", landing::show);
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/sign-in", sessions::create);

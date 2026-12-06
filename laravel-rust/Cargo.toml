@@ -32,7 +32,11 @@ tokio = { version = "1", features = ["fs", "io-util", "macros"] }
 tracing = "0.1"
 unicode-normalization = "0.1.26"
 url = "2"
-webauthn-rs = { version = "0.6.2", features = ["danger-credential-internals", "danger-allow-state-serialisation", "conditional-ui"] }
+webauthn-rs = { version = "0.6.2", features = [
+    "danger-credential-internals",
+    "danger-allow-state-serialisation",
+    "conditional-ui",
+] }
 webauthn-rs-core = "=0.6.2"
 x25519-dalek = { version = "3.0.0", features = ["static_secrets", "getrandom"] }
 

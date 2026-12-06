@@ -274,10 +274,16 @@ pub async fn rotate_page(Authenticated(user): Authenticated<User>) -> laravel::R
         return Ok(Redirect::to("/vault/enroll").into_response());
     };
     let status = rotation::status(owner.vault()).await?;
+    let legacy = rotation::count_legacy(owner.vault()).await?;
 
     Ok(inertia::render(
         "vault/Rotate",
-        props! { passphrase => vault_key.kdf.as_deref() == Some("scrypt"), status => status, canRotate => owner.role == OrgRole::Owner },
+        props! {
+            passphrase => vault_key.kdf.as_deref() == Some("scrypt"),
+            status => status,
+            canRotate => owner.role == OrgRole::Owner,
+            legacy => legacy,
+        },
     )
     .into_response())
 }
