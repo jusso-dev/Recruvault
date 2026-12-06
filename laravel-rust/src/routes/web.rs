@@ -2,15 +2,15 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::{PreventRequestForgery, Throttle, ValidateSignature};
 use laravel::prelude::*;
 
-use crate::http::handlers::talent_pool;
 use crate::http::handlers::clearance;
+use crate::http::handlers::talent_pool;
 use crate::http::handlers::{
     api_keys, audit_trail, backups, dashboard, documents, exports, integrations, job_alerts, landing, links,
     magic_links, organisations, passkeys, passwords, registrations, rfq, roles, seeker, sessions, submissions, vault,
     verification, wallet,
 };
-use crate::http::handlers::{representation_consents, role_representation};
 use crate::http::handlers::{automation_disclosures, automation_register};
+use crate::http::handlers::{representation_consents, role_representation};
 
 pub fn routes(route: &mut Router) {
     route.get("/", landing::show);

@@ -232,6 +232,7 @@ async fn submitted(owner: &User, seeker_email: &str, ctx: &CandidateContext) -> 
             nda: false,
             nda_document_id: None,
             wallet_items_used: vec![item.id],
+            representation: None,
         },
     )
     .await?;

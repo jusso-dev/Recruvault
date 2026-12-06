@@ -4,8 +4,7 @@ use laravel::prelude::*;
 use laravel::session::StartSession;
 use serde_json::json;
 
-use crate::http::handlers::{api_documents, api_v1, health, rfq, webhooks};
-use crate::http::handlers::{api_clearance, api_documents, api_v1, health, webhooks};
+use crate::http::handlers::{api_clearance, api_documents, api_v1, health, rfq, webhooks};
 
 pub fn routes(route: &mut Router) {
     route.get("/health", health::show);

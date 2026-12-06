@@ -69,6 +69,9 @@ fn schedule(schedule: &mut Schedule) {
         .call(async || crate::jobs::queue_talent_pool_expiry().await.map(|_| ()))
         .daily_at("22:30")
         .name("talent-pool-expiry")
+        .on_one_runner();
+
+    schedule
         .call(async || scheduled::queue_clearance_reminders().await.map(|_| ()))
         .daily_at("23:00")
         .name("clearance-reminders")

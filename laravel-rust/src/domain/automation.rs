@@ -154,16 +154,21 @@ pub static REGISTRY: &[SystemProcess] = &[
         decision_reason: "The ordered list could influence which past applicants a recruiter invites to a new role, so the program is treated as substantially assisting that decision.",
         human_oversight: "A recruiter reviews each suggestion and chooses to invite or dismiss it. Nobody is contacted, shortlisted or rejected automatically.",
         opt_out: "Only people who asked to be kept in mind for future roles are included. They can withdraw or let the permission lapse at any time under Applications in their Recruvault account.",
-        sources: &[
-            "job:talent-pool.refresh-suggestions",
-            "fn:matching::clearance_rank",
-        ],
+        sources: &["job:talent-pool.refresh-suggestions", "fn:matching::clearance_rank"],
         enabled: always,
     },
 ];
 
 /// Automation that touches personal information but makes no decision about a person.
 pub static NOT_DECISIONS: &[(&str, &str)] = &[
+    (
+        "job:clearance.revalidation-reminder",
+        "Reminds a job seeker that their own inactive clearance is nearing its revalidation date. It informs them; it decides nothing about them.",
+    ),
+    (
+        "schedule:clearance-reminders",
+        "Finds inactive clearances nearing revalidation for the reminder above, using only dates the job seeker recorded.",
+    ),
     (
         "job:representation.duplicate",
         "Tells an organisation that another representation exists for an opportunity, without naming the other organisation. It informs; it does not decide anything about the candidate.",

@@ -531,7 +531,9 @@ pub async fn set_requirement(
     db::query!("UPDATE requests SET clearance_required = {required}, clearance_sponsor = {sponsor} WHERE id = {id}")
         .update()
         .await?;
-    crate::jobs::RefreshPoolSuggestions { request_id: id }.dispatch().await?;
+    crate::jobs::RefreshPoolSuggestions { request_id: id }
+        .dispatch()
+        .await?;
     audit::record(
         Entry::new(
             ActorType::OrgUser,
