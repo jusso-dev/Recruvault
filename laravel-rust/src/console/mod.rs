@@ -1,5 +1,7 @@
 //! The schedule. Times are UTC, as the Inngest crons were: 16:00 UTC is 02:00 AEST.
 
+mod backups;
+
 use laravel::schedule::{self, Schedule};
 use laravel::time::ToSpan;
 
@@ -46,5 +48,12 @@ fn schedule(schedule: &mut Schedule) {
         .call(async || scheduled::prune_ledger().await.map(|_| ()))
         .daily_at("17:30")
         .name("prune-ledger")
+        .on_one_runner();
+
+    schedule
+        .call(async || crate::backups::nightly_if_due().await)
+        .hourly()
+        .name("nightly-backup")
+        .without_overlapping_for(55.minutes())
         .on_one_runner();
 }

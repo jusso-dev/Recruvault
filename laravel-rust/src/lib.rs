@@ -3,6 +3,7 @@ pub mod api;
 mod app;
 pub mod audit;
 pub mod auth;
+pub mod backups;
 pub mod config;
 mod console;
 pub mod crypto;

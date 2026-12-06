@@ -3,8 +3,8 @@ use laravel::http::middleware::{PreventRequestForgery, Throttle, ValidateSignatu
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    api_keys, documents, exports, landing, links, magic_links, organisations, passkeys, passwords, registrations,
-    sessions, vault, verification, wallet,
+    api_keys, backups, documents, exports, landing, links, magic_links, organisations, passkeys, passwords,
+    registrations, sessions, vault, verification, wallet,
 };
 
 pub fn routes(route: &mut Router) {
@@ -71,6 +71,10 @@ pub fn routes(route: &mut Router) {
         route.delete("/dashboard/settings/members/{id}", organisations::remove_member);
         route.patch("/dashboard/settings", organisations::update_settings);
         route.post("/dashboard/settings/domain/verify", organisations::verify_domain);
+        route.put("/dashboard/settings/backups", backups::update);
+        route
+            .post("/dashboard/settings/backups/runs", backups::store)
+            .middleware(Throttle::per_minute(2).bucket("backup-run"));
 
         route.post("/wallet/items", wallet::store_item);
         route.delete("/wallet/items/{id}", wallet::destroy_item);
