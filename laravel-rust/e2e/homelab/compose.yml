@@ -79,6 +79,12 @@ services:
         # The test mailbox is shared with the Playwright container.
         volumes:
             - outbox:/.playwright
+        healthcheck:
+            test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:8000/up']
+            interval: 2s
+            timeout: 3s
+            retries: 30
+            start_period: 5s
         depends_on:
             migrate:
                 condition: service_completed_successfully
