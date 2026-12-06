@@ -5,7 +5,7 @@ mod backups;
 use laravel::schedule::{self, Schedule};
 use laravel::time::ToSpan;
 
-use crate::documents::{deletion, reconcile};
+use crate::documents::{deletion, migration, reconcile};
 use crate::domain::retention;
 use crate::jobs::scheduled;
 
@@ -55,5 +55,12 @@ fn schedule(schedule: &mut Schedule) {
         .hourly()
         .name("nightly-backup")
         .without_overlapping_for(55.minutes())
+        .on_one_runner();
+
+    schedule
+        .call(async || migration::run(25, migration::DEFAULT_LEASE).await.map(|_| ()))
+        .every_ten_minutes()
+        .name("migrate-legacy-documents")
+        .without_overlapping_for(30.minutes())
         .on_one_runner();
 }

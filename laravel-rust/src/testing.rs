@@ -31,6 +31,12 @@ pub fn configure() -> ApplicationBuilder {
                 "8f3a1c5e7b9d2f4a6c8e0b1d3f5a7c9e1b3d5f7a9c2e4b6d8f0a2c4e6b8d0f2a",
             ),
             ("SCAN_DISABLED", "true"),
+            // Tests never reach real object storage or this machine's AWS profile: a closed local
+            // port, with static dummy keys so the SDK never consults the profile chain.
+            ("S3_ENDPOINT", "http://127.0.0.1:9"),
+            ("S3_FORCE_PATH_STYLE", "true"),
+            ("AWS_ACCESS_KEY_ID", "test"),
+            ("AWS_SECRET_ACCESS_KEY", "test"),
         ])
         .refresh_database()
 }

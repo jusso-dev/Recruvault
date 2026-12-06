@@ -28,6 +28,12 @@ pub struct StorageConfig {
     /// On a versioned bucket a plain delete only adds a marker; this removes every version.
     #[env("S3_DELETE_ALL_VERSIONS", default = false)]
     pub delete_all_versions: bool,
+    /// Static keys from the app's own environment. When unset, the SDK's default chain (an
+    /// instance or task role) applies.
+    #[env("AWS_ACCESS_KEY_ID")]
+    pub access_key_id: Option<String>,
+    #[env("AWS_SECRET_ACCESS_KEY")]
+    pub secret_access_key: Option<String>,
 }
 
 impl StorageConfig {
@@ -51,6 +57,18 @@ async fn client() -> &'static Client {
                 .load()
                 .await;
             let mut builder = aws_sdk_s3::config::Builder::from(&shared).force_path_style(config.force_path_style);
+            if let (Some(id), Some(secret)) = (
+                config.access_key_id.as_deref().filter(|v| !v.is_empty()),
+                config.secret_access_key.as_deref().filter(|v| !v.is_empty()),
+            ) {
+                builder = builder.credentials_provider(aws_sdk_s3::config::Credentials::new(
+                    id,
+                    secret,
+                    None,
+                    None,
+                    "recruvault-env",
+                ));
+            }
             if let Some(endpoint) = &config.endpoint {
                 builder = builder.endpoint_url(endpoint);
             }
