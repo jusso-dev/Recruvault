@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 
 import { expect, type Page } from '@playwright/test';
 
-const OUTBOX = '../.playwright/outbox';
+const OUTBOX = process.env.E2E_OUTBOX ?? '../.playwright/outbox';
 export const BOOTSTRAP_TOKEN = 'e2e-bootstrap-token-not-for-production-0001';
 
 export interface TestEmail {

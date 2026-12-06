@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -16,7 +17,7 @@ import { BOOTSTRAP_TOKEN, fillEncryptionKey, toast, waitForEmail } from './helpe
 
 test.describe.configure({ mode: 'serial' });
 
-const AUTH = '../.playwright/auth-rust';
+const AUTH = process.env.E2E_AUTH_DIR ?? '../.playwright/auth-rust';
 const OWNER_STATE = `${AUTH}/owner.json`;
 const REVIEWER_STATE = `${AUTH}/reviewer.json`;
 const SEEKER_STATE = `${AUTH}/seeker.json`;
@@ -48,6 +49,7 @@ let basePdf = Buffer.alloc(0);
 const pdfFile = (name: string) => ({ name, mimeType: 'application/pdf', buffer: basePdf });
 
 test.beforeAll(async () => {
+    mkdirSync(AUTH, { recursive: true });
     const document = await PDFDocument.create();
     document.addPage([300, 300]).drawText('Recruvault e2e', { x: 40, y: 150 });
     basePdf = Buffer.from(await document.save({ useObjectStreams: false }));

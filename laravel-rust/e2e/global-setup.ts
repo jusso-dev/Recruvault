@@ -21,16 +21,20 @@ export function s3() {
 /** Migrates a fresh, local-only database, empties the e2e bucket, and empties the mailbox. */
 export default async function globalSetup() {
     const url = new URL(process.env.E2E_DATABASE_URL!);
-    if (!['127.0.0.1', 'localhost', '::1'].includes(url.hostname) || !url.pathname.endsWith('_e2e')) {
+    // `db` is the disposable tmpfs database of the homelab compose run.
+    if (!['127.0.0.1', 'localhost', '::1', 'db'].includes(url.hostname) || !url.pathname.endsWith('_e2e')) {
         throw new Error('Refusing to reset a database that is not a local *_e2e database.');
     }
     const bucket = process.env.E2E_S3_BUCKET!;
     if (!bucket.endsWith('-e2e')) throw new Error('Refusing to empty a bucket that is not an *-e2e bucket.');
 
-    execFileSync(process.env.E2E_BINARY!, ['migrate:fresh', '--force'], {
-        env: { ...process.env, DATABASE_URL: url.toString(), APP_ENV: 'local' },
-        stdio: 'inherit',
-    });
+    // Locally the suite migrates its own database; on homelab the compose `migrate` service has.
+    if (process.env.E2E_BINARY) {
+        execFileSync(process.env.E2E_BINARY, ['migrate:fresh', '--force'], {
+            env: { ...process.env, DATABASE_URL: url.toString(), APP_ENV: 'local' },
+            stdio: 'inherit',
+        });
+    }
 
     const client = s3();
     try {
@@ -45,6 +49,7 @@ export default async function globalSetup() {
         await client.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: keys } }));
     }
 
-    rmSync('../.playwright/outbox', { recursive: true, force: true });
-    mkdirSync('../.playwright/outbox', { recursive: true });
+    const outbox = process.env.E2E_OUTBOX ?? '../.playwright/outbox';
+    rmSync(outbox, { recursive: true, force: true });
+    mkdirSync(outbox, { recursive: true });
 }

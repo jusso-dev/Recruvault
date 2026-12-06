@@ -1,0 +1,135 @@
+# End-to-end run on homelab: the production image (debug off) against PostgreSQL, with S3 and
+# SNS on the homelab's Floci AWS emulator. Nothing here reaches real AWS; Floci accepts its public
+# test credentials. Disposable: every value is a test value generated for this run.
+#
+#   E2E_APP_KEY=... docker compose -f e2e/homelab/compose.yml up --abort-on-container-exit --exit-code-from playwright
+
+name: recruvault-rust-e2e
+
+x-app-env: &app-env
+    APP_ENV: local
+    APP_DEBUG: 'false'
+    APP_NAME: Recruvault
+    APP_KEY: ${E2E_APP_KEY:?generate with key:generate --show}
+    APP_URL: http://app:8000
+    DATABASE_URL: postgres://recruvault:recruvault@db:5432/recruvault_e2e
+    SESSION_DRIVER: database
+    SESSION_ENCRYPT: 'true'
+    SESSION_COOKIE: recruvault_session
+    CACHE_STORE: database
+    QUEUE_CONNECTION: database
+    BETTER_AUTH_SECRET: e2e-auth-secret-not-for-production-0123456789
+    LINK_SESSION_SECRET: e2e-link-secret-not-for-production-0123456789
+    LOCAL_KEK: 3a7f19c4e2b8d6051f9a3c7e2d4b6a8f0c1e3d5b7a9f2c4e6d8b0a1c3e5f7d9b
+    BOOTSTRAP_TOKEN: e2e-bootstrap-token-not-for-production-0001
+    ALLOW_RECRUITER_SIGNUP: 'true'
+    PLAYWRIGHT_TEST: '1'
+    SCAN_DISABLED: 'true'
+    MAIL_MAILER: log
+    SMS_ENABLED: 'true'
+    RESEND_WEBHOOK_SECRET: whsec_ZTJlLXdlYmhvb2stc2VjcmV0LW5vdC1mb3ItcHJvZHVjdGlvbg==
+    AWS_REGION: us-east-1
+    AWS_ENDPOINT_URL: http://floci:4566
+    AWS_ACCESS_KEY_ID: test
+    AWS_SECRET_ACCESS_KEY: test
+    S3_ENDPOINT: http://floci:4566
+    S3_BUCKET: recruvault-rust-e2e
+    S3_FORCE_PATH_STYLE: 'true'
+    S3_SERVER_SIDE_ENCRYPTION: 'false'
+    BACKUP_R2_ENDPOINT: http://floci:4566
+    TRUSTED_PROXY_HOPS: '0'
+
+services:
+    # The app runs as uid 10001; give it the shared test mailbox.
+    outbox-init:
+        image: recruvault-rust:homelab
+        user: root
+        command:
+            ['sh', '-c', 'mkdir -p /.playwright/outbox && chown -R 10001 /.playwright && chmod -R 0777 /.playwright']
+        volumes:
+            - outbox:/.playwright
+
+    db:
+        image: postgres:18-alpine
+        environment:
+            POSTGRES_USER: recruvault
+            POSTGRES_PASSWORD: recruvault
+            POSTGRES_DB: recruvault_e2e
+        tmpfs:
+            - /var/lib/postgresql
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U recruvault -d recruvault_e2e']
+            interval: 2s
+            timeout: 3s
+            retries: 30
+        networks: [e2e]
+
+    migrate:
+        image: recruvault-rust:homelab
+        command: ['/app/recruvault', 'migrate', '--force']
+        environment: *app-env
+        depends_on:
+            db:
+                condition: service_healthy
+        networks: [e2e, floci]
+
+    app:
+        image: recruvault-rust:homelab
+        environment: *app-env
+        # The test mailbox is shared with the Playwright container.
+        volumes:
+            - outbox:/.playwright
+        depends_on:
+            migrate:
+                condition: service_completed_successfully
+            outbox-init:
+                condition: service_completed_successfully
+        networks: [e2e, floci]
+
+    worker:
+        image: recruvault-rust:homelab
+        command: ['/app/recruvault', 'queue:work']
+        environment: *app-env
+        volumes:
+            - outbox:/.playwright
+        depends_on:
+            migrate:
+                condition: service_completed_successfully
+        networks: [e2e, floci]
+
+    playwright:
+        image: mcr.microsoft.com/playwright:v1.64.0-noble
+        working_dir: /src/laravel-rust
+        command:
+            [
+                'bash',
+                '-ec',
+                'npm ci --no-audit --no-fund >/dev/null && (cd ../mcp && npm ci --no-audit --no-fund >/dev/null) && npx playwright test --config e2e/homelab/playwright.config.ts',
+            ]
+        environment:
+            E2E_BASE_URL: http://app:8000
+            E2E_DATABASE_URL: postgres://recruvault:recruvault@db:5432/recruvault_e2e
+            E2E_S3_ENDPOINT: http://floci:4566
+            E2E_S3_BUCKET: recruvault-rust-e2e
+            E2E_OUTBOX: /.playwright/outbox
+            E2E_AUTH_DIR: /tmp/playwright-auth
+        volumes:
+            - ../../..:/src
+            - outbox:/.playwright
+            - node-modules:/src/laravel-rust/node_modules
+            - mcp-node-modules:/src/mcp/node_modules
+        depends_on:
+            app:
+                condition: service_healthy
+        networks: [e2e, floci]
+
+volumes:
+    outbox:
+    node-modules:
+    mcp-node-modules:
+
+networks:
+    e2e:
+    floci:
+        name: floci_default
+        external: true
