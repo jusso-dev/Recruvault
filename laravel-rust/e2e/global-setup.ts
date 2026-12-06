@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync } from 'node:fs';
+import { chmodSync, mkdirSync, rmSync } from 'node:fs';
 
 import {
     CreateBucketCommand,
@@ -52,4 +52,6 @@ export default async function globalSetup() {
     const outbox = process.env.E2E_OUTBOX ?? '../.playwright/outbox';
     rmSync(outbox, { recursive: true, force: true });
     mkdirSync(outbox, { recursive: true });
+    // On homelab the app writes here as another user (uid 10001).
+    chmodSync(outbox, 0o777);
 }
