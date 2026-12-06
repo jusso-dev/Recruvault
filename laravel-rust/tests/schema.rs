@@ -65,3 +65,17 @@ async fn string_keyed_models_load(_app: Application) -> laravel::Result<()> {
 
     Ok(())
 }
+
+#[laravel::test]
+async fn migrations_seed_the_clearance_levels(_app: Application) -> laravel::Result<()> {
+    let codes: Vec<String> = laravel::db::query!(
+        "SELECT code FROM reference_values WHERE org_id IS NULL AND category = 'clearance_level' ORDER BY sort_order"
+    )
+    .select()
+    .await?
+    .iter()
+    .filter_map(|r| r.try_get("code").ok())
+    .collect();
+    assert_eq!(codes, ["baseline", "nv1", "nv2", "pv", "tspa", "none"]);
+    Ok(())
+}
