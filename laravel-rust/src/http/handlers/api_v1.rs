@@ -9,8 +9,10 @@ use serde_json::json;
 use crate::access::rbac::Permission;
 use crate::api::{self, ApiResult, IntoApi, bad_request, created, ok};
 use crate::audit::{self, Entry};
+use crate::crypto::keys::KeyMaterial;
 use crate::domain::fields::status_label;
 use crate::domain::matching::{self, Profile};
+use crate::domain::references;
 use crate::domain::requests::{self as roles, NewRequest, Recipient};
 use crate::domain::review::can_manage_request;
 use crate::domain::wallet;
@@ -246,6 +248,21 @@ pub async fn update_submission(Params(id): Params<String>, request: Request) -> 
         .await
         .api()?;
     ok(json!({ "id": id, "status": input.status }))
+}
+
+/// Referee status and answers for one application. Contact details are never part of it.
+pub async fn submission_references(Params(id): Params<String>, request: Request) -> ApiResult {
+    let caller = api::org_caller(&request, None, "references:read").await.api()?;
+    let id = parse_id(&id, "Submission")?;
+    let material = match caller.crk {
+        Some(crk) => KeyMaterial::crk(crk),
+        None => KeyMaterial::default(),
+    };
+    let view = references::recruiter_view(&caller.ctx, id, &material).await.api()?;
+    ok(json!({
+        "submissionId": view["submissionId"], "requested": view["requested"], "requestedAt": view["requestedAt"],
+        "referees": view["referees"],
+    }))
 }
 
 #[derive(Deserialize)]

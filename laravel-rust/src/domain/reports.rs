@@ -146,7 +146,7 @@ pub async fn load(ctx: &OrgContext) -> laravel::Result<Data> {
         "SELECT t.id, t.request_id, t.expires_at, t.revoked_at, t.consumed_at, s.status AS submission_status
          FROM access_tokens t JOIN requests r ON r.id = t.request_id
          LEFT JOIN submissions s ON s.access_token_id = t.id
-         WHERE r.org_id = {org} AND ({all} OR r.created_by = {user})"
+         WHERE r.org_id = {org} AND ({all} OR r.created_by = {user}) AND t.purpose = 'request_link'"
     )
     .select()
     .await?

@@ -1,8 +1,10 @@
+pub mod email_domains;
 pub mod fields;
 pub mod job_alerts;
 pub mod links;
 pub mod matching;
 pub mod organisations;
+pub mod references;
 pub mod reports;
 pub mod requests;
 pub mod responses;

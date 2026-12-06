@@ -125,7 +125,8 @@ pub async fn queue_expiry_reminders() -> laravel::Result<usize> {
     let soon = at.checked_add(SignedDuration::from_hours(48)).unwrap_or(at);
     let due: Vec<Uuid> = db::query!(
         "SELECT id FROM access_tokens
-         WHERE consumed_at IS NULL AND revoked_at IS NULL AND reminder_sent_at IS NULL AND expires_at < {soon} AND expires_at > {at}"
+         WHERE purpose = 'request_link' AND consumed_at IS NULL AND revoked_at IS NULL AND reminder_sent_at IS NULL
+           AND expires_at < {soon} AND expires_at > {at}"
     )
     .select()
     .await?

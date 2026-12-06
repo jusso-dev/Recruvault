@@ -294,12 +294,16 @@ pub async fn roles(Authenticated(user): Authenticated<User>, Query(query): Query
             .await?,
         "request_id",
     );
-    let responses = db::query!("SELECT id, request_id, status FROM submissions WHERE candidate_account_id = {account}")
-        .select()
-        .await?;
+    let responses = db::query!(
+        "SELECT s.id, s.request_id, s.status, rr.id IS NOT NULL AS references_requested
+         FROM submissions s LEFT JOIN reference_requests rr ON rr.submission_id = s.id
+         WHERE s.candidate_account_id = {account}"
+    )
+    .select()
+    .await?;
     let responded: HashSet<Uuid> = responses.iter().filter_map(|r| r.try_get("request_id").ok()).collect();
     let invited = ids(
-        db::query!("SELECT request_id FROM access_tokens WHERE recipient_email = {email}")
+        db::query!("SELECT request_id FROM access_tokens WHERE recipient_email = {email} AND purpose = 'request_link'")
             .select()
             .await?,
         "request_id",
@@ -381,7 +385,10 @@ pub async fn roles(Authenticated(user): Authenticated<User>, Query(query): Query
             "skills": skills, "status": r.try_get::<String>("status")?,
             "expiresAt": r.try_get::<Option<Timestamp>>("expires_at")?, "createdAt": r.try_get::<Timestamp>("created_at")?,
             "saved": is_saved,
-            "response": response.map(|s| json!({ "id": s.try_get::<Uuid>("id").ok(), "status": s.try_get::<String>("status").ok() })),
+            "response": response.map(|s| json!({
+                "id": s.try_get::<Uuid>("id").ok(), "status": s.try_get::<String>("status").ok(),
+                "referencesRequested": s.try_get::<bool>("references_requested").unwrap_or(false),
+            })),
             "matchScore": matched.iter().find(|m| m.try_get::<Uuid>("request_id").ok() == Some(id)).and_then(|m| m.try_get::<i32>("match_score").ok()),
         }));
     }

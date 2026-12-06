@@ -19,6 +19,45 @@ fn op(summary: &str, scope: &str, tag: &str) -> Value {
     })
 }
 
+/// Reference checks expose status and answers; referee contact details are never returned.
+fn references_op() -> Value {
+    let mut operation = op(
+        "Read reference-check status and responses",
+        "references:read",
+        "references",
+    );
+    operation["description"] = json!(
+        "Referees the candidate nominated for this application, with status (requested, opened, verified, responded, declined, withdrawn, expired), integrity flags worded \"Worth checking\", and answers when they have responded. Referee email addresses and phone numbers are never returned by any endpoint."
+    );
+    operation["responses"]["200"] = json!({
+        "description": "OK",
+        "content": { "application/json": { "schema": {
+            "type": "object",
+            "properties": {
+                "submissionId": { "type": "string", "format": "uuid" },
+                "requested": { "type": "boolean" },
+                "requestedAt": { "type": ["string", "null"], "format": "date-time" },
+                "referees": { "type": "array", "items": {
+                    "type": "object",
+                    "properties": {
+                        "id": { "type": "string", "format": "uuid" },
+                        "name": { "type": "string" },
+                        "relationship": { "type": "string" },
+                        "organisation": { "type": "string" },
+                        "status": { "type": "string", "enum": ["requested", "opened", "verified", "responded", "declined", "withdrawn", "expired"] },
+                        "flags": { "type": "array", "items": { "type": "string" } },
+                        "responses": { "type": ["array", "null"], "items": { "type": "object", "properties": {
+                            "key": { "type": "string" }, "label": { "type": "string" }, "answer": { "type": ["string", "null"] }
+                        } } }
+                    }
+                } }
+            }
+        } } }
+    });
+    operation["responses"]["404"] = json!({ "description": "Not found, or not visible to this caller." });
+    operation
+}
+
 pub fn document() -> Value {
     let app_url = laravel::config().app.url.trim_end_matches('/').to_owned();
     json!({
@@ -46,7 +85,8 @@ pub fn document() -> Value {
             "/reports/recruiter": { "get": op("Recruiter pipeline report", "reports:read", "reports") },
             "/me/profile": { "get": op("Read the discovery profile", "profile:read", "job seeker"), "patch": op("Update the discovery profile", "profile:write", "job seeker") },
             "/me/applications": { "get": op("List your applications", "applications:read", "job seeker") },
-            "/me/documents": { "get": op("List career-document metadata", "documents:read", "job seeker") }
+            "/me/documents": { "get": op("List career-document metadata", "documents:read", "job seeker") },
+            "/submissions/{id}/references": { "get": references_op() }
         }
     })
 }

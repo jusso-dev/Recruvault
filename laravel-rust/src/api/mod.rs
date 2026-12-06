@@ -68,6 +68,8 @@ pub fn bad_request(message: &str) -> Response {
 pub struct OrgCaller {
     pub ctx: OrgContext,
     pub key_id: Option<laravel::str::Uuid>,
+    /// The key's delegated customer key; a session caller reads its own unlock instead.
+    pub crk: Option<Vec<u8>>,
 }
 
 pub struct CandidateCaller {
@@ -83,6 +85,7 @@ pub async fn org_caller(request: &Request, permission: Option<Permission>, scope
         return Ok(OrgCaller {
             ctx,
             key_id: Some(key.key_id),
+            crk: Some(key.crk),
         });
     }
 
@@ -95,7 +98,11 @@ pub async fn org_caller(request: &Request, permission: Option<Permission>, scope
         return Err(laravel::abort_with(403, "Encryption enrollment is required."));
     }
     keys::enforce_budget(None, &ctx.user_id, Some(ctx.org_id), scope).await?;
-    Ok(OrgCaller { ctx, key_id: None })
+    Ok(OrgCaller {
+        ctx,
+        key_id: None,
+        crk: None,
+    })
 }
 
 pub async fn candidate_caller(request: &Request, scope: &str) -> laravel::Result<CandidateCaller> {

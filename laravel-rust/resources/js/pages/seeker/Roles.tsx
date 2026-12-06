@@ -35,7 +35,7 @@ interface Role {
     expiresAt: string | null;
     createdAt: string;
     saved: boolean;
-    response: { id: string; status: string } | null;
+    response: { id: string; status: string; referencesRequested: boolean } | null;
     matchScore: number | null;
 }
 
@@ -84,6 +84,11 @@ function RoleRow({ role: request }: { role: Role }) {
                 <Badge variant={statusBadgeVariant(myResponse?.status ?? request.status)}>
                     {myResponse ? applicationStatusLabel(myResponse.status) : request.status.replace('_', ' ')}
                 </Badge>
+                {myResponse?.referencesRequested && (
+                    <ButtonLink href={`/applications/${myResponse.id}/referees`} variant="secondary" size="sm">
+                        Referees
+                    </ButtonLink>
+                )}
                 {myResponse && canWithdrawApplication(myResponse.status) && (
                     <ActionForm
                         action={`/applications/${myResponse.id}/withdraw`}

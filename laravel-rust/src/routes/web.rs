@@ -7,6 +7,7 @@ use crate::http::handlers::{
     magic_links, organisations, passkeys, passwords, registrations, roles, seeker, sessions, submissions, vault,
     verification, wallet,
 };
+use crate::http::handlers::{referee_links, referees, reference_requests, reference_templates};
 
 pub fn routes(route: &mut Router) {
     route.get("/", landing::show);
@@ -34,6 +35,14 @@ pub fn routes(route: &mut Router) {
         .middleware(laravel::http::middleware::LimitUploads::megabytes(64));
     route.post("/r/{token}/draft", links::save_draft);
     route.get("/r/{token}/done", links::done);
+
+    route.get("/ref/done", referee_links::done);
+    route.get("/ref/{token}", referee_links::show);
+    route.post("/ref/{token}/code", referee_links::send_code);
+    route.post("/ref/{token}/verify", referee_links::verify);
+    route.get("/ref/{token}/respond", referee_links::respond);
+    route.post("/ref/{token}/respond", referee_links::submit);
+    route.post("/ref/{token}/decline", referee_links::decline);
 
     route.get("/setup", organisations::setup_page);
     route.get("/documents/{id}/view", documents::show);
@@ -135,6 +144,17 @@ pub fn routes(route: &mut Router) {
         route.post("/vault/rotate", vault::rotate);
         route.post("/vault/rotate/cancel", vault::cancel_rotation);
         route.post("/vault/legacy-migration", vault::migrate_legacy);
+
+        route.post(
+            "/dashboard/submissions/{id}/reference-requests",
+            reference_requests::store,
+        );
+        route.get("/dashboard/settings/reference-questions", reference_templates::edit);
+        route.put("/dashboard/settings/reference-questions", reference_templates::update);
+        route.delete("/dashboard/settings/reference-questions", reference_templates::destroy);
+        route.get("/applications/{id}/referees", referees::index);
+        route.post("/applications/{id}/referees", referees::store);
+        route.delete("/referees/{id}", referees::destroy);
     });
 
     route

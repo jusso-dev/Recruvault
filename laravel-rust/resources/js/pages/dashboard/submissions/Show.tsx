@@ -1,5 +1,6 @@
 import { ActionForm } from '@/components/action-form';
 import { AppShell, type Shell } from '@/components/app-shell';
+import { ReferenceChecksCard, type ReferenceChecks } from '@/components/reference-checks';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Select, statusBadgeVariant } from '@/components/ui';
 import { applicationStatusLabel } from '@/lib/application-status';
 
@@ -20,6 +21,8 @@ interface Props {
     shares: { userId: string; name: string; email: string; createdAt: string }[];
     canSetStatus: boolean;
     canDelete: boolean;
+    references: ReferenceChecks;
+    canRequestReferences: boolean;
 }
 
 export default function ShowSubmission({
@@ -32,6 +35,8 @@ export default function ShowSubmission({
     shares,
     canSetStatus,
     canDelete,
+    references,
+    canRequestReferences,
 }: Props) {
     return (
         <AppShell title={`Submission: ${roleTitle}`} shell={shell}>
@@ -122,6 +127,10 @@ export default function ShowSubmission({
                             </CardContent>
                         </Card>
                     </>
+                )}
+
+                {!submission.purgedAt && (
+                    <ReferenceChecksCard checks={references} canRequest={canSetStatus && canRequestReferences} />
                 )}
 
                 {shares.length > 0 && (

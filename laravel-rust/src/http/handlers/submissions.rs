@@ -10,6 +10,8 @@ use serde_json::json;
 use crate::access::guards;
 use crate::access::rbac::Permission;
 use crate::audit::{self, Entry};
+use crate::crypto::keys::KeyMaterial;
+use crate::domain::references;
 use crate::domain::requests;
 use crate::domain::retention;
 use crate::domain::review::load_for_review;
@@ -21,6 +23,7 @@ pub async fn show(
     Params((_role, id)): Params<(Uuid, Uuid)>,
 ) -> laravel::Result<Page> {
     let (ctx, vault) = guards::require_unlocked_org(Some(&user), None).await?;
+    let references = references::recruiter_view(&ctx, id, &KeyMaterial::crk(vault.crk.clone())).await?;
     let review = load_for_review(&ctx, id, vault.crk).await?;
     let org = ctx.org_id;
 
@@ -88,6 +91,8 @@ pub async fn show(
             shares => shares,
             canSetStatus => ctx.can(Permission::SubmissionsViewOwn),
             canDelete => ctx.can(Permission::DeletionAction),
+            references => references,
+            canRequestReferences => ctx.can(Permission::SubmissionsViewOwn),
         },
     ))
 }

@@ -14,9 +14,10 @@ use subtle::ConstantTimeEq;
 use crate::config::recruvault::Recruvault;
 use crate::crypto::keys::{constant_time_eq_hex, generate_otp, sha256_hex};
 use crate::crypto::vault::{b64url, random_bytes};
-use crate::models::AccessToken;
+use crate::models::{AccessToken, TokenPurpose};
 
 pub const SESSION_COOKIE: &str = "rv_link_session";
+pub const REFEREE_SESSION_COOKIE: &str = "rv_referee_session";
 const DRAFT_COOKIE_PREFIX: &str = "rv_link_draft_";
 const SESSION_TTL: SignedDuration = SignedDuration::from_hours(1);
 
@@ -70,8 +71,13 @@ pub fn check_open(token: &AccessToken) -> Result<(), Closed> {
 }
 
 pub async fn find_by_raw(raw: &str) -> laravel::Result<Option<AccessToken>> {
+    find_with_purpose(raw, TokenPurpose::RequestLink).await
+}
+
+/// Each purpose has its own routes, so a token never opens another purpose's flow.
+pub async fn find_with_purpose(raw: &str, purpose: TokenPurpose) -> laravel::Result<Option<AccessToken>> {
     AccessToken::query()
-        .filter(AccessToken::token_hash.eq(sha256_hex(raw)))
+        .filter(AccessToken::token_hash.eq(sha256_hex(raw)) & AccessToken::purpose.eq(purpose))
         .first()
         .await
 }
@@ -163,11 +169,20 @@ fn sign(payload: &str) -> String {
 /// A short-lived signed cookie scoped to one access token: it authorises the rest of the link
 /// flow without an account. Same `id.expiresMs.sig` format as the TypeScript app.
 pub fn session_cookie(access_token_id: Uuid) -> Cookie {
+    signed_session(SESSION_COOKIE, access_token_id)
+}
+
+/// The referee's session, under its own name so it never authorises the request-link flow.
+pub fn referee_session_cookie(access_token_id: Uuid) -> Cookie {
+    signed_session(REFEREE_SESSION_COOKIE, access_token_id)
+}
+
+fn signed_session(name: &'static str, access_token_id: Uuid) -> Cookie {
     let expires = laravel::now().timestamp().as_millisecond() + SESSION_TTL.as_millis() as i64;
     let payload = format!("{access_token_id}.{expires}");
     let value = format!("{payload}.{}", sign(&payload));
 
-    Cookie::new(SESSION_COOKIE, value)
+    Cookie::new(name, value)
         .http_only(true)
         .same_site(SameSite::Lax)
         .secure(secure())

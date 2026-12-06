@@ -64,4 +64,10 @@ fn schedule(schedule: &mut Schedule) {
         .name("migrate-legacy-documents")
         .without_overlapping_for(30.minutes())
         .on_one_runner();
+
+    schedule
+        .call(async || crate::jobs::queue_referee_reminders().await.map(|_| ()))
+        .hourly_at(40)
+        .name("referee-reminders")
+        .on_one_runner();
 }
