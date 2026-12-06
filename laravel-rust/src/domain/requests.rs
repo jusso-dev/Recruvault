@@ -167,7 +167,12 @@ pub enum Recipient {
 
 /// Sends a role's secure link to an address, or to a discoverable candidate by opaque handle,
 /// resolved server-side so the caller never sees their email.
-pub async fn send(ctx: &OrgContext, request_id: Uuid, recipient: Recipient) -> laravel::Result<()> {
+pub async fn send(
+    ctx: &OrgContext,
+    request_id: Uuid,
+    recipient: Recipient,
+    phone: Option<&str>,
+) -> laravel::Result<()> {
     let request = JobRequest::find(request_id)
         .await?
         .filter(|r| r.org_id == ctx.org_id && can_manage_request(ctx, &r.created_by))
@@ -210,7 +215,7 @@ pub async fn send(ctx: &OrgContext, request_id: Uuid, recipient: Recipient) -> l
         ));
     }
 
-    queue_delivery(ctx.org_id, &ctx.user_id, &request, &email, None).await?;
+    queue_delivery(ctx.org_id, &ctx.user_id, &request, &email, phone).await?;
     Ok(())
 }
 
@@ -376,4 +381,154 @@ pub async fn set_submission_status(ctx: &OrgContext, submission_id: Uuid, status
     .await?;
 
     Ok(request.id)
+}
+
+async fn audit_org(ctx: &OrgContext, action: &str, target_type: &str, target_id: Uuid) -> laravel::Result<()> {
+    audit::record(
+        Entry::new(
+            ActorType::OrgUser,
+            Some(&ctx.user_id),
+            action,
+            target_type,
+            Some(&target_id.to_string()),
+        )
+        .org(ctx.org_id)
+        .meta(&RequestMeta::current()),
+    )
+    .await
+}
+
+/// What a saved template pre-fills on the new-role form. Templates never carry the JD file.
+#[derive(Clone, Debug, Default, serde::Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TemplateDefinition {
+    pub title: String,
+    pub description: Option<String>,
+    pub location: Option<String>,
+    pub employment_type: Option<String>,
+    pub work_arrangement: Option<String>,
+    pub salary_min: Option<i32>,
+    pub salary_max: Option<i32>,
+    pub salary_period: Option<String>,
+    #[serde(default)]
+    pub skills: Vec<String>,
+    #[serde(default)]
+    pub library_keys: Vec<String>,
+    #[serde(default)]
+    pub custom_labels: Vec<String>,
+    pub jd_view_mode: Option<ViewMode>,
+}
+
+pub async fn save_template(ctx: &OrgContext, input: &NewRequest) -> laravel::Result<()> {
+    let definition = Json(TemplateDefinition {
+        title: input.title.trim().to_owned(),
+        description: input.description.clone(),
+        location: input.location.clone(),
+        employment_type: input.employment_type.clone(),
+        work_arrangement: input.work_arrangement.clone(),
+        salary_min: input.salary_min,
+        salary_max: input.salary_max,
+        salary_period: input.salary_period.clone(),
+        skills: input.skills.clone(),
+        library_keys: input.field_keys.clone(),
+        custom_labels: Vec::new(),
+        jd_view_mode: input.jd_view_mode,
+    });
+    let (org, name, by) = (ctx.org_id, input.title.trim(), &ctx.user_id);
+    db::query!("INSERT INTO request_templates (org_id, name, created_by, definition) VALUES ({org}, {name}, {by}, {definition})")
+        .insert()
+        .await?;
+    Ok(())
+}
+
+pub async fn delete_template(ctx: &OrgContext, template_id: Uuid) -> laravel::Result<()> {
+    let org = ctx.org_id;
+    let deleted = db::query!("DELETE FROM request_templates WHERE id = {template_id} AND org_id = {org}")
+        .delete()
+        .await?;
+    if deleted == 0 {
+        return Err(laravel::abort_with(404, "Template not found."));
+    }
+    audit_org(ctx, "template.deleted", "request_template", template_id).await
+}
+
+/// Revokes a sent link before it's used; works while locked, like other revocations.
+pub async fn revoke_link(ctx: &OrgContext, access_token_id: Uuid) -> laravel::Result<Uuid> {
+    let org = ctx.org_id;
+    let row = db::query!(
+        "SELECT t.consumed_at IS NOT NULL AS consumed, t.revoked_at IS NOT NULL AS revoked, t.request_id, r.created_by
+         FROM access_tokens t JOIN requests r ON r.id = t.request_id WHERE t.id = {access_token_id} AND r.org_id = {org}"
+    )
+    .select_one()
+    .await?
+    .filter(|r| r.try_get::<String>("created_by").is_ok_and(|by| can_manage_request(ctx, &by)))
+    .ok_or_else(|| laravel::abort_with(404, "Link not found."))?;
+    if row.try_get::<bool>("consumed")? {
+        return Err(laravel::abort_with(409, "This link has already been completed."));
+    }
+    if row.try_get::<bool>("revoked")? {
+        return Err(laravel::abort_with(409, "This link is already revoked."));
+    }
+
+    let now: Timestamp = laravel::now().into();
+    db::transaction(async |_| {
+        db::query!("UPDATE access_tokens SET revoked_at = {now} WHERE id = {access_token_id}")
+            .update()
+            .await?;
+        db::query!(
+            "UPDATE deliveries SET status = 'failed', updated_at = {now} WHERE access_token_id = {access_token_id}"
+        )
+        .update()
+        .await?;
+        Ok(())
+    })
+    .await?;
+    audit_org(ctx, "link.revoked", "access_token", access_token_id).await?;
+    row.try_get("request_id")
+}
+
+/// Shares grant a reviewer the shared-only read. The caller must be able to review the
+/// application themselves, so sharing never grants access they don't hold.
+pub async fn share_submission(ctx: &OrgContext, submission_id: Uuid, user_id: &str) -> laravel::Result<()> {
+    assert_submission_access(ctx, submission_id).await?;
+    if user_id == ctx.user_id {
+        return Err(bad("Choose a reviewer other than yourself."));
+    }
+    let org = ctx.org_id;
+    let role: Option<String> = db::query!("SELECT role FROM memberships WHERE org_id = {org} AND user_id = {user_id}")
+        .scalar()
+        .await?;
+    match role.as_deref() {
+        None => return Err(bad("That user is not a member of your organisation.")),
+        Some("reviewer") => {}
+        Some(_) => return Err(bad("Submissions can only be shared with reviewers.")),
+    }
+    db::query!("INSERT INTO submission_shares (submission_id, user_id) VALUES ({submission_id}, {user_id}) ON CONFLICT DO NOTHING")
+        .insert()
+        .await?;
+    audit_org(ctx, "submission.shared", "submission", submission_id).await
+}
+
+pub async fn unshare_submission(ctx: &OrgContext, submission_id: Uuid, user_id: &str) -> laravel::Result<()> {
+    let org = ctx.org_id;
+    let created_by: String = db::query!(
+        "SELECT r.created_by FROM submissions s JOIN requests r ON r.id = s.request_id WHERE s.id = {submission_id} AND r.org_id = {org}"
+    )
+    .scalar()
+    .await?
+    .ok_or_else(|| laravel::abort_with(404, "Submission not found."))?;
+    if created_by != ctx.user_id && !ctx.can(crate::access::rbac::Permission::UsersManage) {
+        return Err(laravel::abort_with(
+            403,
+            "Only the role owner or an admin can remove sharing.",
+        ));
+    }
+    let removed =
+        db::query!("DELETE FROM submission_shares WHERE submission_id = {submission_id} AND user_id = {user_id}")
+            .delete()
+            .await?;
+    if removed == 0 {
+        return Err(bad("That reviewer does not have access."));
+    }
+    audit_org(ctx, "submission.unshared", "submission", submission_id).await
 }

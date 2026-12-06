@@ -1,4 +1,5 @@
 use laravel::foundation::ApplicationBuilder;
+use laravel::prelude::IntoResponse;
 use laravel::{Application, inertia};
 
 use crate::access::guards::Denied;
@@ -34,6 +35,25 @@ pub fn configure() -> ApplicationBuilder {
                 }
                 let path = request.uri().path_and_query().map_or(request.path(), |p| p.as_str());
                 denied.redirect_for(path).map(laravel::prelude::Redirect::to)
+            });
+            // A rejected form action returns to its page with the reason as a toast, as the
+            // TypeScript server actions did. Validation errors (422) keep Inertia's field errors.
+            errors.respond(|response, error, request| {
+                let status = response.status().as_u16();
+                let inertia_form =
+                    request.header("X-Inertia").is_some() && request.method() != laravel::http::Method::GET;
+                if !inertia_form || !(400..500).contains(&status) || status == 422 {
+                    return response;
+                }
+                let message = if status == 419 {
+                    "The page expired. Please try again.".to_owned()
+                } else {
+                    error.to_string()
+                };
+                laravel::prelude::Redirect::back()
+                    .status(303)
+                    .with("action_error", message)
+                    .into_response()
             });
         })
         .with_middleware(|middleware, _| {

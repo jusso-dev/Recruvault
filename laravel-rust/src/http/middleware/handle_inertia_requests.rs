@@ -18,10 +18,12 @@ impl inertia::Middleware for HandleInertiaRequests {
             })
         });
 
+        let session = request.session().ok();
         Ok(props! {
             name => laravel::config().app.name.clone(),
             auth => auth,
-            status => request.session().ok().and_then(|session| session.get::<String>("status")),
+            status => session.as_ref().and_then(|session| session.get::<String>("status")),
+            actionError => session.as_ref().and_then(|session| session.get::<String>("action_error")),
         })
     }
 

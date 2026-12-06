@@ -4,7 +4,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     api_keys, backups, dashboard, documents, exports, landing, links, magic_links, organisations, passkeys, passwords,
-    registrations, sessions, vault, verification, wallet,
+    registrations, roles, sessions, submissions, vault, verification, wallet,
 };
 
 pub fn routes(route: &mut Router) {
@@ -66,6 +66,20 @@ pub fn routes(route: &mut Router) {
         route.post("/invite/{token}", organisations::accept);
 
         route.get("/dashboard", dashboard::index);
+        route.get("/dashboard/requests/new", roles::create);
+        route
+            .post("/dashboard/requests", roles::store)
+            .middleware(laravel::http::middleware::LimitUploads::megabytes(32));
+        route.get("/dashboard/requests/{id}", roles::show);
+        route.patch("/dashboard/requests/{id}", roles::update);
+        route.post("/dashboard/requests/{id}/links", roles::send);
+        route.delete("/dashboard/links/{id}", roles::revoke_link);
+        route.delete("/dashboard/templates/{id}", roles::destroy_template);
+        route.get("/dashboard/requests/{role}/submissions/{id}", submissions::show);
+        route.patch("/dashboard/submissions/{id}", submissions::update);
+        route.delete("/dashboard/submissions/{id}", submissions::destroy);
+        route.post("/dashboard/submissions/{id}/shares", submissions::share);
+        route.delete("/dashboard/submissions/{id}/shares/{user}", submissions::unshare);
         route.post("/dashboard/settings/invitations", organisations::invite);
         route.delete("/dashboard/settings/invitations/{id}", organisations::revoke_invitation);
         route.patch("/dashboard/settings/members/{id}", organisations::update_member);

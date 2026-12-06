@@ -190,7 +190,7 @@ pub async fn send_role(Params(id): Params<String>, request: Request) -> ApiResul
         (_, Some(handle)) if !handle.is_empty() => Recipient::CandidateHandle(handle),
         _ => return Err(bad_request("A valid recipient email or candidateHandle is required.")),
     };
-    roles::send(&caller.ctx, id, recipient).await.api()?;
+    roles::send(&caller.ctx, id, recipient, None).await.api()?;
     ok(json!({ "ok": true }))
 }
 

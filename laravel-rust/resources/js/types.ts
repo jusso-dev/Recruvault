@@ -12,6 +12,7 @@ export interface SharedProps {
     name: string;
     auth: AuthUser | null;
     status: string | null;
+    actionError?: string | null;
     [key: string]: unknown;
 }
 

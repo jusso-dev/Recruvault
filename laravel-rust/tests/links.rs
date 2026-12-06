@@ -50,7 +50,7 @@ async fn sent_link(setup: &Setup) -> laravel::Result<(String, AccessToken)> {
         },
     )
     .await?;
-    requests::send(&ctx, request_id, Recipient::Email("Jane@Example.com".into())).await?;
+    requests::send(&ctx, request_id, Recipient::Email("Jane@Example.com".into()), None).await?;
 
     let token = AccessToken::query()
         .filter(AccessToken::request_id.eq(request_id))
