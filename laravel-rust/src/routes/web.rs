@@ -4,6 +4,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     landing, links, magic_links, organisations, passkeys, passwords, registrations, sessions, vault, verification,
+    wallet,
 };
 
 pub fn routes(route: &mut Router) {
@@ -34,6 +35,7 @@ pub fn routes(route: &mut Router) {
     route.get("/r/{token}/done", links::done);
 
     route.get("/setup", organisations::setup_page);
+    route.get("/account-deleted", wallet::deleted);
     route.get("/invite/{token}", organisations::invitation_page);
 
     route
@@ -68,6 +70,18 @@ pub fn routes(route: &mut Router) {
         route.delete("/dashboard/settings/members/{id}", organisations::remove_member);
         route.patch("/dashboard/settings", organisations::update_settings);
         route.post("/dashboard/settings/domain/verify", organisations::verify_domain);
+
+        route.post("/wallet/items", wallet::store_item);
+        route.delete("/wallet/items/{id}", wallet::destroy_item);
+        route
+            .post("/wallet/documents", wallet::store_document)
+            .middleware(laravel::http::middleware::LimitUploads::megabytes(16));
+        route.delete("/wallet/documents/{id}", wallet::destroy_document);
+        route.delete("/wallet/shares/{id}", wallet::revoke_share);
+        route.post("/roles/{id}/save", wallet::toggle_saved_role);
+        route.post("/applications/{id}/withdraw", wallet::withdraw);
+        route.patch("/wallet/discovery", wallet::update_discovery);
+        route.post("/account/erase", wallet::erase);
 
         route.get("/vault/enroll", vault::enroll_page);
         route.post("/vault/enroll", vault::enroll);

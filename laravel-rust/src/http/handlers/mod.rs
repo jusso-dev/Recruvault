@@ -8,3 +8,4 @@ pub mod registrations;
 pub mod sessions;
 pub mod vault;
 pub mod verification;
+pub mod wallet;

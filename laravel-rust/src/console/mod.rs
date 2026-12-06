@@ -1,8 +1,50 @@
-mod inspire;
+//! The schedule. Times are UTC, as the Inngest crons were: 16:00 UTC is 02:00 AEST.
 
 use laravel::schedule::{self, Schedule};
+use laravel::time::ToSpan;
+
+use crate::documents::{deletion, reconcile};
+use crate::domain::retention;
+use crate::jobs::scheduled;
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
-    schedule.command("inspire").hourly();
+    schedule
+        .call(async || scheduled::queue_retention_purges().await.map(|_| ()))
+        .daily_at("16:00")
+        .name("retention-purge")
+        .on_one_runner();
+
+    schedule
+        .call(async || scheduled::queue_expiry_reminders().await.map(|_| ()))
+        .daily_at("22:00")
+        .name("expiry-reminders")
+        .on_one_runner();
+
+    schedule
+        .call(async || deletion::process(50, None).await.map(|_| ()))
+        .every_minute()
+        .name("retry-deletions")
+        .without_overlapping_for(10.minutes())
+        .on_one_runner();
+
+    schedule
+        .call(async || retention::resume_incomplete_erasures().await.map(|_| ()))
+        .every_five_minutes()
+        .name("resume-erasures")
+        .without_overlapping_for(30.minutes())
+        .on_one_runner();
+
+    schedule
+        .call(async || reconcile::run().await.map(|_| ()))
+        .hourly_at(17)
+        .name("reconcile-storage")
+        .without_overlapping_for(55.minutes())
+        .on_one_runner();
+
+    schedule
+        .call(async || scheduled::prune_ledger().await.map(|_| ()))
+        .daily_at("17:30")
+        .name("prune-ledger")
+        .on_one_runner();
 }
