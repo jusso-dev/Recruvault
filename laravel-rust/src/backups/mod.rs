@@ -44,12 +44,22 @@ fn refuse(message: impl Into<String>) -> laravel::Error {
     laravel::abort_with(422, message)
 }
 
+/// R2's endpoint for the account. Outside production, `BACKUP_R2_ENDPOINT` points backups at an
+/// S3-compatible emulator for testing; production always uses R2.
+fn endpoint(account_id: &str) -> String {
+    let r#override = std::env::var("BACKUP_R2_ENDPOINT").ok().filter(|v| !v.is_empty());
+    match r#override {
+        Some(url) if !laravel::config().app.env.is_production() => url,
+        _ => format!("https://{account_id}.r2.cloudflarestorage.com"),
+    }
+}
+
 async fn r2_client(account_id: &str, access_key_id: &str, secret: &str) -> Client {
     let credentials = aws_sdk_s3::config::Credentials::new(access_key_id, secret, None, None, "recruvault-backup");
     let config = aws_sdk_s3::config::Builder::new()
         .behavior_version(aws_sdk_s3::config::BehaviorVersion::latest())
         .region(aws_sdk_s3::config::Region::new("auto"))
-        .endpoint_url(format!("https://{account_id}.r2.cloudflarestorage.com"))
+        .endpoint_url(endpoint(account_id))
         .force_path_style(true)
         .credentials_provider(credentials)
         .build();
