@@ -3,8 +3,8 @@ use laravel::http::middleware::{PreventRequestForgery, Throttle, ValidateSignatu
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    api_keys, landing, links, magic_links, organisations, passkeys, passwords, registrations, sessions, vault,
-    verification, wallet,
+    api_keys, documents, exports, landing, links, magic_links, organisations, passkeys, passwords, registrations,
+    sessions, vault, verification, wallet,
 };
 
 pub fn routes(route: &mut Router) {
@@ -35,6 +35,7 @@ pub fn routes(route: &mut Router) {
     route.get("/r/{token}/done", links::done);
 
     route.get("/setup", organisations::setup_page);
+    route.get("/documents/{id}/view", documents::show);
     route.get("/account-deleted", wallet::deleted);
     route.get("/invite/{token}", organisations::invitation_page);
 
@@ -89,6 +90,9 @@ pub fn routes(route: &mut Router) {
         route.post("/integrations/api-keys", api_keys::store_candidate);
         route.post("/integrations/api-keys/{id}/rotate", api_keys::rotate_candidate);
         route.delete("/integrations/api-keys/{id}", api_keys::destroy_candidate);
+
+        route.get("/wallet/documents/{id}/view", documents::show_wallet);
+        route.get("/dashboard/requests/{id}/export", exports::show);
 
         route.get("/vault/enroll", vault::enroll_page);
         route.post("/vault/enroll", vault::enroll);

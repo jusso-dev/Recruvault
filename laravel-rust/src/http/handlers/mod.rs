@@ -1,6 +1,8 @@
 pub mod api_documents;
 pub mod api_keys;
 pub mod api_v1;
+pub mod documents;
+pub mod exports;
 pub mod health;
 pub mod landing;
 pub mod links;
@@ -13,3 +15,4 @@ pub mod sessions;
 pub mod vault;
 pub mod verification;
 pub mod wallet;
+pub mod webhooks;

@@ -20,6 +20,7 @@ hex = "0.4.3"
 hkdf = "0.13.0"
 hmac = "0.13.0"
 laravel-rust = { version = "0.2", features = ["database-postgres", "redis", "sqs"] }
+lopdf = "0.48.0"
 mimalloc = "0.1"
 regex = "1"
 scrypt = "0.12.0"

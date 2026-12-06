@@ -2,10 +2,11 @@ use laravel::http::middleware::LimitUploads;
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::http::handlers::{api_documents, api_v1, health};
+use crate::http::handlers::{api_documents, api_v1, health, webhooks};
 
 pub fn routes(route: &mut Router) {
     route.get("/health", health::show);
+    route.post("/webhooks/resend", webhooks::resend);
 
     route.prefix("/v1").group(|route| {
         route.get("/openapi.json", async || Json(crate::api::openapi::document()));
