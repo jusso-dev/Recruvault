@@ -13,6 +13,7 @@ name = "app"
 aes-gcm = "0.11.1"
 aws-config = { version = "1.13", features = ["behavior-version-latest"] }
 aws-sdk-s3 = { version = "1", features = ["behavior-version-latest"] }
+aws-sdk-sns = { version = "1", features = ["behavior-version-latest"] }
 base64 = "0.23.1"
 getrandom = "0.3"
 hex = "0.4.3"
