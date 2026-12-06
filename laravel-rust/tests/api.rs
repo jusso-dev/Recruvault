@@ -227,3 +227,52 @@ async fn browser_sessions_reach_v1_only_with_an_unlocked_vault(app: Application)
     app.get("/api/v1/me/profile").await.assert_status(401);
     Ok(())
 }
+
+#[laravel::test]
+async fn an_unlocked_browser_session_reaches_v1(app: Application) -> laravel::Result<()> {
+    let user = create!(User::factory().org() { email: "browser@example.com" }).await?;
+    let org = create!(Organisation {
+        name: "browser",
+        slug: "browser"
+    })
+    .await?;
+    let (org_id, user_id) = (org.id, user.id.clone());
+    create!(Membership {
+        org_id,
+        user_id: &user_id,
+        role: OrgRole::Owner
+    })
+    .await?;
+    let key = app::crypto::vault::generate_customer_key();
+    let crk = app::crypto::vault::parse_customer_key(&key).expect("key").to_vec();
+    crypto_keys::insert_vault_key(NewVault::active("organisation", org.id, &crk)).await?;
+
+    let unlocked = app
+        .post("/vault/unlock")
+        .acting_as(&user)
+        .json(json!({ "encryptionKey": key }))
+        .await;
+    unlocked.assert_redirect();
+    app.get("/api/v1/requests")
+        .acting_as(&user)
+        .with_cookies_from(&unlocked)
+        .await
+        .assert_ok();
+    Ok(())
+}
+
+#[laravel::test]
+async fn signed_in_sessions_need_csrf_on_v1_writes(app: Application) -> laravel::Result<()> {
+    let acme = tenant("csrf", OrgRole::Owner, &["roles:write"]).await?;
+    app.post("/api/v1/requests")
+        .json(json!({ "title": "x" }))
+        .await
+        .assert_status(401);
+    app.post("/api/v1/requests")
+        .acting_as(&acme.owner)
+        .header("Sec-Fetch-Site", "cross-site")
+        .json(json!({ "title": "x" }))
+        .await
+        .assert_status(419);
+    Ok(())
+}

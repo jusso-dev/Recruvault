@@ -17,6 +17,8 @@ pub fn routes(route: &mut Router) {
         .middleware(EncryptCookies::default())
         .middleware(StartSession)
         .middleware(crate::http::api_csrf)
+        .middleware(crate::http::capture_request_meta)
+        .middleware(crate::crypto::unlock::share_vault_unlock)
         .group(|route| {
             route.get("/openapi.json", async || Json(crate::api::openapi::document()));
             route.get("/docs", async || crate::api::openapi::reference_page());

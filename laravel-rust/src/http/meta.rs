@@ -70,11 +70,13 @@ mod tests {
     }
 }
 
-/// CSRF for `/api/v1`. A call with a bearer key carries no ambient credential, so it isn't
-/// forgeable; a call riding the browser session must pass the same check as a web form.
+/// CSRF for `/api/v1`. Only a call riding a signed-in browser session can be forged, so it alone
+/// must pass the same check as a web form; a bearer-key or guest call carries no ambient
+/// credential and goes on to be authenticated (or refused with 401) as usual.
 #[middleware]
 pub async fn api_csrf(request: Request, next: Next) -> Response {
-    if request.header("authorization").is_some() {
+    let signed_in = matches!(request.user::<crate::models::User>().await, Ok(Some(_)));
+    if request.header("authorization").is_some() || !signed_in {
         return next.run(request).await;
     }
     match laravel::http::middleware::PreventRequestForgery::new()

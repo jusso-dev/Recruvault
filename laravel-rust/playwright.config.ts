@@ -18,6 +18,8 @@ process.env.E2E_BASE_URL = baseURL;
 
 const serverEnv = {
     APP_ENV: 'local',
+    APP_NAME: 'Recruvault',
+    SESSION_COOKIE: 'recruvault_session',
     APP_DEBUG: 'false',
     APP_URL: baseURL,
     SERVER_PORT: port,
@@ -28,6 +30,7 @@ const serverEnv = {
     QUEUE_CONNECTION: 'sync',
     CACHE_STORE: 'database',
     SESSION_DRIVER: 'database',
+    SESSION_ENCRYPT: 'true',
     ALLOW_RECRUITER_SIGNUP: 'true',
     RESEND_WEBHOOK_SECRET: 'whsec_' + Buffer.from('e2e-webhook-secret-not-for-production').toString('base64'),
     BOOTSTRAP_TOKEN: 'e2e-bootstrap-token-not-for-production-0001',

@@ -75,6 +75,12 @@ pub fn problems(get: Lookup<'_>) -> Vec<(&'static str, &'static str)> {
     if !get("APP_URL").is_some_and(|url| url.starts_with("https://")) {
         fail("APP_URL", "APP_URL must use https in production.");
     }
+    if !get("SESSION_ENCRYPT").is_some_and(|v| v == "true") {
+        fail(
+            "SESSION_ENCRYPT",
+            "SESSION_ENCRYPT must be true: session rows hold secure-link URLs.",
+        );
+    }
     if get("S3_BUCKET").is_none() {
         fail("S3_BUCKET", "S3_BUCKET is required.");
     }
@@ -131,7 +137,7 @@ mod tests {
             .collect()
     }
 
-    const GOOD: [(&str, &str); 10] = [
+    const GOOD: [(&str, &str); 11] = [
         ("BETTER_AUTH_SECRET", "9f2c7a41e8d3b605f1a2c4e7d9b3a6f8"),
         (
             "LOCAL_KEK",
@@ -145,6 +151,7 @@ mod tests {
         ("APP_URL", "https://recruvault.example.com"),
         ("S3_BUCKET", "documents"),
         ("DATABASE_URL", "postgres://app:Xy7q@db/app"),
+        ("SESSION_ENCRYPT", "true"),
     ];
 
     #[test]
@@ -207,6 +214,8 @@ pub struct ProductionEnv {
     mail_from_address: Option<String>,
     #[env("S3_BUCKET")]
     s3_bucket: Option<String>,
+    #[env("SESSION_ENCRYPT")]
+    session_encrypt: Option<String>,
     #[env("AWS_ACCESS_KEY_ID")]
     aws_access_key_id: Option<String>,
     #[env("AWS_SECRET_ACCESS_KEY")]
@@ -234,6 +243,7 @@ impl ProductionEnv {
             "MAIL_MAILER" => &self.mail_mailer,
             "MAIL_FROM_ADDRESS" => &self.mail_from_address,
             "S3_BUCKET" => &self.s3_bucket,
+            "SESSION_ENCRYPT" => &self.session_encrypt,
             "AWS_ACCESS_KEY_ID" => &self.aws_access_key_id,
             "AWS_SECRET_ACCESS_KEY" => &self.aws_secret_access_key,
             _ => return None,

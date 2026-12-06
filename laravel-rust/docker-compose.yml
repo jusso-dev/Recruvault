@@ -13,6 +13,7 @@ x-app-env: &app-env
     APP_DEBUG: ${APP_DEBUG:-false}
     DATABASE_URL: postgres://recruvault:recruvault@db:5432/recruvault
     SESSION_DRIVER: database
+    SESSION_ENCRYPT: 'true'
     CACHE_STORE: database
     QUEUE_CONNECTION: database
     BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
