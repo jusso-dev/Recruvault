@@ -136,7 +136,8 @@ fn scrypt_params(params: Option<KdfParams>) -> Result<scrypt::Params> {
     let invalid = VaultCryptoError("Passphrase parameters are invalid.");
     let KdfParams { n, r, p, .. } = params.unwrap_or(SCRYPT_V1);
 
-    if !n.is_power_of_two() || n < SCRYPT_V1.n || n > 1 << 20 || !(8..=16).contains(&r) || !(1..=4).contains(&p) {
+    if !n.is_power_of_two() || !(SCRYPT_V1.n..=1 << 20).contains(&n) || !(8..=16).contains(&r) || !(1..=4).contains(&p)
+    {
         return Err(invalid);
     }
 

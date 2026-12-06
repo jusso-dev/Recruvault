@@ -214,6 +214,6 @@ pub fn draft_cookie(access_token_id: Uuid, link_expires_at: Timestamp) -> Option
 mod tests {
     #[test]
     fn otp_limits_bound_guessing() {
-        assert!(super::OTP_MAX_RESENDS * super::OTP_MAX_ATTEMPTS <= 25);
+        const { assert!(super::OTP_MAX_RESENDS * super::OTP_MAX_ATTEMPTS <= 25) };
     }
 }

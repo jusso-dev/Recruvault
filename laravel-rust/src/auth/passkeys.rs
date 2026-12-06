@@ -57,7 +57,7 @@ pub fn row_to_passkey(row: &PasskeyRow) -> laravel::Result<Passkey> {
     });
 
     let credential = Credential {
-        cred_id: cred_id.into(),
+        cred_id,
         cred,
         counter: row.counter.max(0) as u32,
         transports,

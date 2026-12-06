@@ -107,8 +107,8 @@ pub async fn show(
             let value = match stored {
                 Some(v) => {
                     let dek_id: Uuid = v.try_get("dek_id")?;
-                    if !cache.contains_key(&dek_id) {
-                        cache.insert(dek_id, keys::data_key(dek_id, &material).await?);
+                    if let std::collections::hash_map::Entry::Vacant(e) = cache.entry(dek_id) {
+                        e.insert(keys::data_key(dek_id, &material).await?);
                     }
                     keys::decrypt_field_with_key(&v.try_get::<String>("value_encrypted")?, &cache[&dek_id])?
                 }

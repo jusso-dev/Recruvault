@@ -201,7 +201,7 @@ pub async fn show(
             original_content_type: doc.original_content_type.as_deref(),
             owner_type: "organisation",
             owner_id: owner,
-            kind: &serde_json::to_value(doc.kind)?.as_str().unwrap_or_default().to_owned(),
+            kind: serde_json::to_value(doc.kind)?.as_str().unwrap_or_default(),
         },
         ReadOptions {
             render_delegation: access.render_delegation,

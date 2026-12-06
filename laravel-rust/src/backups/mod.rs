@@ -415,7 +415,7 @@ async fn prune(client: &Client, bucket: &str, retain: i32, keep: &str) -> larave
     }
 
     keys.retain(|(key, _)| key != keep);
-    keys.sort_by(|a, b| b.1.cmp(&a.1));
+    keys.sort_by_key(|(_, modified)| std::cmp::Reverse(*modified));
     for (key, _) in keys.into_iter().skip((retain - 1).max(0) as usize) {
         client
             .delete_object()

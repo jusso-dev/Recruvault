@@ -19,12 +19,7 @@ fn page_size(doc: &Document, page_id: lopdf::ObjectId) -> (f32, f32) {
         .ok()
         .and_then(|page| page.get(b"MediaBox").ok())
         .and_then(|value| value.as_array().ok())
-        .map(|values| {
-            values
-                .iter()
-                .filter_map(|v| v.as_float().ok().map(|f| f as f32))
-                .collect::<Vec<_>>()
-        });
+        .map(|values| values.iter().filter_map(|v| v.as_float().ok()).collect::<Vec<_>>());
 
     match media_box.as_deref() {
         Some([x0, y0, x1, y1]) => (x1 - x0, y1 - y0),

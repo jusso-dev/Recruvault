@@ -43,13 +43,9 @@ pub async fn assert_submission_access(
         return Err(laravel::abort_with(404, "This application is still in progress."));
     }
 
-    let allowed = if ctx.can(Permission::SubmissionsViewAll) {
-        true
-    } else if ctx.can(Permission::SubmissionsViewOwn) && request.created_by == ctx.user_id {
-        true
-    } else {
-        is_shared_with(submission_id, &ctx.user_id).await?
-    };
+    let owns = ctx.can(Permission::SubmissionsViewOwn) && request.created_by == ctx.user_id;
+    let allowed =
+        ctx.can(Permission::SubmissionsViewAll) || owns || is_shared_with(submission_id, &ctx.user_id).await?;
 
     if !allowed {
         return Err(not_found());
@@ -114,8 +110,8 @@ pub async fn load_for_review(ctx: &OrgContext, submission_id: Uuid, crk: Vec<u8>
         let value = match row {
             Some(row) => {
                 let dek_id: Uuid = row.try_get("dek_id")?;
-                if !cache.contains_key(&dek_id) {
-                    cache.insert(dek_id, keys::data_key(dek_id, &material).await?);
+                if let std::collections::hash_map::Entry::Vacant(e) = cache.entry(dek_id) {
+                    e.insert(keys::data_key(dek_id, &material).await?);
                 }
                 Some(keys::decrypt_field_with_key(
                     &row.try_get::<String>("value_encrypted")?,

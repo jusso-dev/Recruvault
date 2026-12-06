@@ -57,11 +57,11 @@ struct PreparedUpload {
     checksum: String,
 }
 
+/// Answers by field, and uploads ready to encrypt.
+type Prepared = (Vec<(Uuid, String)>, Vec<PreparedUpload>);
+
 /// Validates everything before any write: required answers, dates, and uploads by real type.
-fn prepare(
-    fields: &[RequestField],
-    response: &mut Response,
-) -> laravel::Result<(Vec<(Uuid, String)>, Vec<PreparedUpload>)> {
+fn prepare(fields: &[RequestField], response: &mut Response) -> laravel::Result<Prepared> {
     let (mut values, mut uploads) = (Vec::new(), Vec::new());
 
     for field in fields {

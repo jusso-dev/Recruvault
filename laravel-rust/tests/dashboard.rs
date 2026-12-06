@@ -87,7 +87,7 @@ async fn a_recruiter_creates_a_role_and_sends_a_link(app: Application) -> larave
     app.post("/dashboard/requests")
         .acting_as(&owner)
         .with_cookies_from(&unlocked)
-        .form(&[
+        .form([
             ("title", "Cleared analyst"),
             ("skills", "rust, azure"),
             ("fields[]", "resume"),
@@ -98,7 +98,7 @@ async fn a_recruiter_creates_a_role_and_sends_a_link(app: Application) -> larave
     let role = app::models::JobRequest::query().first().await?.expect("role");
     assert_eq!(role.skills.0, vec!["rust".to_owned(), "azure".to_owned()]);
 
-    app.get(&format!("/dashboard/requests/{}", role.id))
+    app.get(format!("/dashboard/requests/{}", role.id))
         .acting_as(&owner)
         .with_cookies_from(&unlocked)
         .await
@@ -106,10 +106,10 @@ async fn a_recruiter_creates_a_role_and_sends_a_link(app: Application) -> larave
         .component("dashboard/roles/Show")
         .equals("role.title", "Cleared analyst");
 
-    app.post(&format!("/dashboard/requests/{}/links", role.id))
+    app.post(format!("/dashboard/requests/{}/links", role.id))
         .acting_as(&owner)
         .with_cookies_from(&unlocked)
-        .form(&[("recipient_email", "Jane@Example.com")])
+        .form([("recipient_email", "Jane@Example.com")])
         .await
         .assert_redirect();
     queue.assert_pushed::<app::jobs::DeliverRequest>();
@@ -118,7 +118,7 @@ async fn a_recruiter_creates_a_role_and_sends_a_link(app: Application) -> larave
         .scalar()
         .await?
         .expect("token");
-    app.delete(&format!("/dashboard/links/{token}"))
+    app.delete(format!("/dashboard/links/{token}"))
         .acting_as(&owner)
         .with_cookies_from(&unlocked)
         .await
@@ -158,7 +158,7 @@ async fn owners_reach_settings_audit_alerts_and_integrations(app: Application) -
     app.put("/dashboard/job-alerts")
         .acting_as(&owner)
         .with_cookies_from(&unlocked)
-        .form(&[("enabled", "on"), ("minimum_match_score", "75")])
+        .form([("enabled", "on"), ("minimum_match_score", "75")])
         .await
         .assert_redirect();
     let score: Option<i32> = laravel::db::query!("SELECT minimum_match_score FROM recruiter_match_settings")
@@ -177,7 +177,7 @@ async fn owners_reach_settings_audit_alerts_and_integrations(app: Application) -
 async fn a_refused_form_action_returns_with_its_reason(app: Application) -> laravel::Result<()> {
     let (owner, unlocked) = unlocked_owner(&app).await?;
     let missing = laravel::str::uuid();
-    app.delete(&format!("/dashboard/links/{missing}"))
+    app.delete(format!("/dashboard/links/{missing}"))
         .acting_as(&owner)
         .with_cookies_from(&unlocked)
         .header("X-Inertia", "true")

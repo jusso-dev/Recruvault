@@ -86,7 +86,7 @@ async fn a_recipient_verifies_and_submits_once(app: Application) -> laravel::Res
         .equals("maskedEmail", "j***@e***.com");
     app.get(format!("/r/{raw}/respond"))
         .await
-        .assert_redirect_to(&format!("/r/{raw}"));
+        .assert_redirect_to(format!("/r/{raw}"));
 
     app.post(format!("/r/{raw}/code")).await.assert_redirect();
     let code = last_code(&mail);
@@ -100,7 +100,7 @@ async fn a_recipient_verifies_and_submits_once(app: Application) -> laravel::Res
         .post(format!("/r/{raw}/verify"))
         .form([("code", code.as_str())])
         .await;
-    verified.assert_redirect_to(&format!("/r/{raw}/respond"));
+    verified.assert_redirect_to(format!("/r/{raw}/respond"));
 
     let field_id: laravel::str::Uuid =
         db::query!("SELECT id FROM request_fields WHERE request_id = {token.request_id}")
@@ -119,7 +119,7 @@ async fn a_recipient_verifies_and_submits_once(app: Application) -> laravel::Res
         .with_cookies_from(&verified)
         .form([(answer.as_str(), "CL-12345"), ("consent", "on")])
         .await
-        .assert_redirect_to(&format!("/r/{raw}/done"));
+        .assert_redirect_to(format!("/r/{raw}/done"));
 
     let submission = Submission::query()
         .filter(Submission::access_token_id.eq(token.id))
@@ -152,7 +152,7 @@ async fn a_recipient_verifies_and_submits_once(app: Application) -> laravel::Res
         .with_cookies_from(&verified)
         .form([(answer.as_str(), "again"), ("consent", "on")])
         .await
-        .assert_redirect_to(&format!("/r/{raw}"));
+        .assert_redirect_to(format!("/r/{raw}"));
     assert_eq!(
         Submission::query()
             .filter(Submission::access_token_id.eq(token.id))

@@ -129,7 +129,7 @@ async fn a_job_seeker_reaches_every_workspace_page(app: Application) -> laravel:
     app.post("/wallet/items")
         .acting_as(&user)
         .with_cookies_from(&unlocked)
-        .form(&[("kind", "clearance_level"), ("value", "nv1")])
+        .form([("kind", "clearance_level"), ("value", "nv1")])
         .await
         .assert_redirect();
     app.get("/wallet")
@@ -143,7 +143,7 @@ async fn a_job_seeker_reaches_every_workspace_page(app: Application) -> laravel:
     app.put("/job-alerts")
         .acting_as(&user)
         .with_cookies_from(&unlocked)
-        .form(&[
+        .form([
             ("enabled", "on"),
             ("skills", "rust, azure"),
             ("employment_types[]", "contract"),
