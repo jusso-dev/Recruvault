@@ -6,6 +6,7 @@ use app::models::{Membership, OrgRole, Organisation, User};
 use laravel::db;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::time::SignedDuration;
 use serde_json::json;
 
 struct Tenant {
@@ -184,7 +185,48 @@ async fn job_seeker_keys_reach_only_their_own_record(app: Application) -> larave
 async fn health_reports_readiness(app: Application) {
     let response = app.get("/api/health").await;
     assert_eq!(response.json()["database"], "ok");
+    assert_eq!(response.json()["jobs"], "ok");
     assert_eq!(response.json()["check"], "readiness");
+}
+
+#[laravel::test]
+async fn health_flags_only_stale_unreserved_jobs_as_backlog(app: Application) -> laravel::Result<()> {
+    let now = laravel::now().timestamp();
+    let fresh = now.checked_sub(SignedDuration::from_mins(5)).expect("fresh timestamp");
+    let stale = now.checked_sub(SignedDuration::from_mins(20)).expect("stale timestamp");
+    let reserved = now
+        .checked_sub(SignedDuration::from_mins(1))
+        .expect("reserved timestamp");
+
+    let payload = "{}";
+
+    // Recent unreserved jobs and stale jobs already reserved by a worker do not indicate a backlog.
+    db::query!(
+        "INSERT INTO jobs (queue, payload, attempts, reserved_at, available_at, created_at)
+         VALUES ('default', {payload}, 0, NULL, {fresh}, {fresh}),
+                ('default', {payload}, 1, {reserved}, {stale}, {stale})"
+    )
+    .insert()
+    .await?;
+
+    let healthy = app.get("/api/health").await;
+    assert_eq!(healthy.json()["database"], "ok");
+    assert_eq!(healthy.json()["jobs"], "ok");
+
+    // An unreserved job older than the stale window triggers backlog status.
+    db::query!(
+        "INSERT INTO jobs (queue, payload, attempts, reserved_at, available_at, created_at)
+         VALUES ('default', {payload}, 0, NULL, {stale}, {stale})"
+    )
+    .insert()
+    .await?;
+
+    let degraded = app.get("/api/health").await;
+    assert_eq!(degraded.json()["database"], "ok");
+    assert_eq!(degraded.json()["jobs"], "backlog");
+    assert_ne!(degraded.json()["status"], "ok");
+
+    Ok(())
 }
 
 #[laravel::test]
