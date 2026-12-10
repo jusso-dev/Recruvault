@@ -28,7 +28,7 @@
     "@azure/communication-email": "^1.1.0",
     "@azure/identity": "^4.14.1",
     "@azure/storage-blob": "^12.34.0",
-    "@better-auth/passkey": "^1.7.7",
+    "@better-auth/passkey": "^1.7.30",
     "@sentry/nextjs": "^10.64.0",
     "better-auth": "^1.7.7",
     "class-variance-authority": "^0.7.1",
