@@ -1,0 +1,21 @@
+[Unit]
+Description=Recruvault self-hosted signed Inngest runner (internal HTTP 8288)
+Requires=recruvault-app.service recruvault-db.service
+After=recruvault-app.service recruvault-db.service
+
+[Container]
+Image=docker.io/inngest/inngest:v1.46.0@sha256:9c4a2413bdbfa31a94ff54c32ae2dcc6613dbee84bc76db6cf6644d19e357e3e
+ContainerName=recruvault-inngest
+Network=recruvault.network
+Exec=inngest start --no-ui --host 0.0.0.0 --port 8288 --sdk-url http://recruvault-app:3000/api/inngest --sqlite-dir /data
+EnvironmentFile=/etc/recruvault/recruvault.env
+Volume=/var/lib/recruvault/inngest:/data:Z
+DropCapability=ALL
+NoNewPrivileges=true
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

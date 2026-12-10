@@ -1,0 +1,27 @@
+using './main.bicep'
+
+param environmentName = readEnvironmentVariable('RECRUVAULT_AZURE_ENV', 'prod')
+param acrName = readEnvironmentVariable('RECRUVAULT_AZURE_ACR_NAME', '')
+param image = readEnvironmentVariable('RECRUVAULT_AZURE_IMAGE')
+param migrateImage = readEnvironmentVariable('RECRUVAULT_AZURE_MIGRATE_IMAGE')
+param appUrl = readEnvironmentVariable('RECRUVAULT_AZURE_APP_URL', '')
+param trustedDomains = readEnvironmentVariable('RECRUVAULT_AZURE_TRUSTED_DOMAINS', '')
+
+param emailProvider = readEnvironmentVariable('RECRUVAULT_AZURE_EMAIL_PROVIDER', 'acs')
+param emailFrom = readEnvironmentVariable('RECRUVAULT_AZURE_EMAIL_FROM')
+param sharedSendingDomain = readEnvironmentVariable('RECRUVAULT_AZURE_SHARED_SENDING_DOMAIN', 'mail.recruvault.example')
+param azureCommunicationConnectionString = readEnvironmentVariable('RECRUVAULT_DEPLOY_ACS_CONNECTION_STRING', '')
+param azureCommunicationEndpoint = readEnvironmentVariable('RECRUVAULT_AZURE_ACS_ENDPOINT', '')
+param resendApiKey = readEnvironmentVariable('RECRUVAULT_DEPLOY_RESEND_API_KEY', '')
+param resendWebhookSecret = readEnvironmentVariable('RECRUVAULT_DEPLOY_RESEND_WEBHOOK_SECRET', '')
+param smtpHost = readEnvironmentVariable('RECRUVAULT_AZURE_SMTP_HOST', '')
+param smtpUser = readEnvironmentVariable('RECRUVAULT_AZURE_SMTP_USER', '')
+param smtpPass = readEnvironmentVariable('RECRUVAULT_DEPLOY_SMTP_PASS', '')
+
+param postgresAdminPassword = readEnvironmentVariable('RECRUVAULT_DEPLOY_POSTGRES_PASSWORD')
+param betterAuthSecret = readEnvironmentVariable('RECRUVAULT_DEPLOY_BETTER_AUTH_SECRET')
+param linkSessionSecret = readEnvironmentVariable('RECRUVAULT_DEPLOY_LINK_SESSION_SECRET', '')
+param localKek = readEnvironmentVariable('RECRUVAULT_DEPLOY_LOCAL_KEK')
+param bootstrapToken = readEnvironmentVariable('RECRUVAULT_DEPLOY_BOOTSTRAP_TOKEN', '')
+param inngestEventKey = readEnvironmentVariable('RECRUVAULT_DEPLOY_INNGEST_EVENT_KEY')
+param inngestSigningKey = readEnvironmentVariable('RECRUVAULT_DEPLOY_INNGEST_SIGNING_KEY')

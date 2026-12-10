@@ -1,0 +1,23 @@
+[Unit]
+Description=Recruvault database schema migration and AGSVA reference seed (oneshot)
+Requires=recruvault-db.service
+After=recruvault-db.service
+
+[Container]
+# Pin to your private registry digest before deploying
+Image=registry.corp.internal/recruvault/migrate@sha256:REPLACE_WITH_DIGEST
+ContainerName=recruvault-migrate
+Network=recruvault.network
+EnvironmentFile=/etc/recruvault/recruvault.env
+ReadOnly=true
+Tmpfs=/tmp:rw,noexec,nosuid
+DropCapability=ALL
+NoNewPrivileges=true
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

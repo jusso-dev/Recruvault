@@ -193,6 +193,15 @@ Set `BETTER_AUTH_SECRET`, `LOCAL_KEK`, and `BOOTSTRAP_TOKEN` (generate each with
 
 The first owner is created at `/setup` with the operator-held `BOOTSTRAP_TOKEN`, after verifying their email; organisation creation and `/setup` stay closed to everyone else, and setup closes permanently once it succeeds. See [First-owner bootstrap](docs/operations.md#first-owner-bootstrap) for provisioning, retirement, and recovery, and [Key rotation](docs/operations.md#key-rotation) and [restore](docs/operations.md#restore-procedure) for the encryption-key lifecycle.
 
+### Enterprise cloud & on-premises hosting
+
+Recruvault supports native **Azure Blob Storage** (Managed Identity, zero shared keys), **S3-compatible on-premises object stores** (MinIO, NetApp StorageGRID, Ceph RGW, Dell ECS), **Azure Communication Services Email**, **enterprise SMTP relays**, **Resend**, and **self-hosted signed Inngest** with zero external SaaS dependencies:
+
+- **Master Deployment Guide:** [docs/deployment.md](docs/deployment.md)
+- **Microsoft Azure (Bicep, Container Apps, Private VNet, Managed Identity Blob, PROTECTED topology, 7 official-icon diagrams):** [docs/azure/README.md](docs/azure/README.md) · [Deployment Guide](docs/azure/deployment-guide.md) · [Reference Architecture](docs/azure/reference-architecture.md) · [Threat Model](docs/azure/threat-model.md) · [Operations Runbook](docs/azure/operations-runbook.md)
+- **On-Premises (RHEL 9 UBI 9 Rootless Podman Quadlet, OpenShift 4.x, VMware Tanzu TKG/TAP, Standalone Compose):** [docs/onprem/README.md](docs/onprem/README.md) · [RHEL 9 & OpenShift Guide](docs/onprem/rhel-containers.md) · [VMware Tanzu Guide](docs/onprem/vmware-tanzu.md)
+- **Branded PDF & Editable Word Packs:** Built into `docs/published/` using `python3 tools/docs/build-deployment-docs.py`
+
 ## Security posture
 
 - Customer encryption-key enrollment, rotation, document envelopes, and erasure behaviour are described in [docs/encryption.md](docs/encryption.md). This is not zero-knowledge: an unlocked session or a delegated API key lets the server decrypt. `LOCAL_KEK` still opens legacy rows and the JDs and NDAs that are render-delegated to secure links; candidate evidence and wallet files are never delegated.

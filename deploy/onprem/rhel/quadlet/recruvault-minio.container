@@ -1,0 +1,19 @@
+[Unit]
+Description=Recruvault S3-compatible object store (MinIO; omit if using NetApp StorageGRID or Ceph RGW)
+After=network-online.target
+
+[Container]
+Image=docker.io/pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
+ContainerName=recruvault-minio
+Network=recruvault.network
+Exec=server /data --console-address ":9001"
+EnvironmentFile=/etc/recruvault/recruvault.env
+Volume=/var/lib/recruvault/minio:/data:Z
+NoNewPrivileges=true
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

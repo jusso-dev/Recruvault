@@ -1,0 +1,28 @@
+# Azure Container Registry Task definition for building Recruvault (web runner + migrate)
+# natively on linux/amd64 using Docker BuildKit inside ACR — no local Docker required.
+#
+# Usage:
+#   az acr run --registry <acr> --resource-group <rg> \
+#     --file deploy/azure/acr-build.yaml --platform linux/amd64 \
+#     --set TAG=0.1.0-<sha> --set TRUSTED_DOMAINS=recruvault.agency.gov.au .
+version: v1.1.0
+steps:
+  - id: build-web
+    cmd: >-
+      docker:27-cli build --platform linux/amd64
+      --target runner
+      --build-arg TRUSTED_DOMAINS={{.Values.TRUSTED_DOMAINS}}
+      -t {{.Run.Registry}}/recruvault:{{.Values.TAG}} .
+    env:
+      - DOCKER_BUILDKIT=1
+  - id: build-migrate
+    cmd: >-
+      docker:27-cli build --platform linux/amd64
+      --target migrate
+      -t {{.Run.Registry}}/recruvault-migrate:{{.Values.TAG}} .
+    env:
+      - DOCKER_BUILDKIT=1
+  - id: push
+    push:
+      - "{{.Run.Registry}}/recruvault:{{.Values.TAG}}"
+      - "{{.Run.Registry}}/recruvault-migrate:{{.Values.TAG}}"

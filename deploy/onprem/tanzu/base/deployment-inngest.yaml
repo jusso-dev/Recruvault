@@ -1,0 +1,104 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: recruvault-inngest
+  namespace: recruvault
+  labels:
+    app.kubernetes.io/name: recruvault-inngest
+    app.kubernetes.io/component: jobs
+    app.kubernetes.io/part-of: recruvault
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: recruvault-inngest
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: recruvault-inngest
+        app.kubernetes.io/component: jobs
+        app.kubernetes.io/part-of: recruvault
+    spec:
+      serviceAccountName: recruvault
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: inngest
+          image: inngest/inngest:v1.46.0@sha256:9c4a2413bdbfa31a94ff54c32ae2dcc6613dbee84bc76db6cf6644d19e357e3e
+          command:
+            - inngest
+            - start
+            - --no-ui
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8288"
+            - --sdk-url
+            - http://recruvault-app:3000/api/inngest
+          ports:
+            - name: http
+              containerPort: 8288
+              protocol: TCP
+          env:
+            - name: INNGEST_EVENT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: recruvault-secrets
+                  key: INNGEST_EVENT_KEY
+            - name: INNGEST_SIGNING_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: recruvault-secrets
+                  key: INNGEST_SIGNING_KEY
+            - name: INNGEST_POSTGRES_URI
+              valueFrom:
+                secretKeyRef:
+                  name: recruvault-secrets
+                  key: INNGEST_POSTGRES_URI
+            - name: INNGEST_REDIS_URI
+              valueFrom:
+                secretKeyRef:
+                  name: recruvault-secrets
+                  key: INNGEST_REDIS_URI
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "1Gi"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: recruvault-inngest
+  namespace: recruvault
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: recruvault-inngest
+  ports:
+    - name: http
+      port: 8288
+      targetPort: http
+      protocol: TCP

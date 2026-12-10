@@ -1,0 +1,23 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "environmentName": { "value": "prod" },
+    "acrName": { "value": "rvprodacr000000" },
+    "image": { "value": "rvprodacr000000.azurecr.io/recruvault@sha256:REPLACE_WITH_DIGEST" },
+    "migrateImage": { "value": "rvprodacr000000.azurecr.io/recruvault-migrate@sha256:REPLACE_WITH_DIGEST" },
+    "appUrl": { "value": "" },
+    "emailProvider": { "value": "acs" },
+    "emailFrom": { "value": "DoNotReply@recruvault.agency.gov.au" },
+    "sharedSendingDomain": { "value": "recruvault.agency.gov.au" },
+    "storageAuth": { "value": "ManagedIdentity" },
+    "enableDefenderForStorage": { "value": true },
+    "inngestMode": { "value": "self-hosted" },
+    "postgresSkuTier": { "value": "Burstable" },
+    "postgresSkuName": { "value": "Standard_B2s" },
+    "postgresStorageSizeGB": { "value": 64 },
+    "postgresBackupRetentionDays": { "value": 14 },
+    "redisSkuName": { "value": "Balanced_B0" },
+    "logRetentionInDays": { "value": 90 }
+  }
+}

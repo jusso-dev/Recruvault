@@ -1,0 +1,66 @@
+# syntax=docker/dockerfile:1.7
+# Red Hat Universal Base Image (UBI 9) multi-stage container build for Recruvault.
+#
+# Designed for:
+#   - Red Hat Enterprise Linux 9 (rootless Podman / Quadlet / systemd)
+#   - Red Hat OpenShift Container Platform (restricted-v2 SCC, arbitrary UID in gid=0)
+#   - Air-gapped / enterprise registries (Red Hat Quay, VMware Harbor)
+#
+# Build web runner:
+#   podman build --platform linux/amd64 -f deploy/onprem/rhel/Dockerfile.ubi9 \
+#     --target runner --build-arg TRUSTED_DOMAINS=recruvault.corp.internal \
+#     -t registry.corp.internal/recruvault/app:0.1.0 .
+#
+# Build migration image:
+#   podman build --platform linux/amd64 -f deploy/onprem/rhel/Dockerfile.ubi9 \
+#     --target migrate -t registry.corp.internal/recruvault/migrate:0.1.0 .
+
+FROM registry.access.redhat.com/ubi9/nodejs-22:latest AS deps
+USER 0
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+
+FROM deps AS migration-deps
+COPY scripts/package-runtime-tools.mjs ./scripts/package-runtime-tools.mjs
+RUN node scripts/package-runtime-tools.mjs /app /runtime-tools
+
+FROM registry.access.redhat.com/ubi9/nodejs-22:latest AS build
+ARG TRUSTED_DOMAINS=localhost
+USER 0
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+ENV NEXT_TELEMETRY_DISABLED=1 TRUSTED_DOMAINS=${TRUSTED_DOMAINS}
+RUN npm run build
+
+FROM registry.access.redhat.com/ubi9/nodejs-22-minimal:latest AS runtime-base
+USER 0
+WORKDIR /app
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOME=/tmp
+# Patch UBI 9 packages and drop package-manager caches. Keep group 0 ownership
+# on writable runtime directories so OpenShift arbitrary UIDs (gid=0) and
+# rootless Podman UID 1001 both operate cleanly with a read-only rootfs.
+RUN microdnf update -y --nodocs && microdnf clean all && \
+    mkdir -p /app/.next/cache && \
+    chgrp -R 0 /app && chmod -R g=u /app/.next/cache
+
+FROM runtime-base AS migrate
+COPY --from=migration-deps /runtime-tools/node_modules ./node_modules
+COPY package.json drizzle.config.ts tsconfig.json ./
+COPY drizzle ./drizzle
+COPY src/db ./src/db
+COPY src/lib/fields.ts src/lib/logger.ts src/lib/redact.ts ./src/lib/
+USER 1001:0
+CMD ["sh", "-ec", "node node_modules/drizzle-kit/bin.cjs migrate && node node_modules/tsx/dist/cli.mjs src/db/seed.ts"]
+
+FROM runtime-base AS runner
+COPY --from=build /app/.next/standalone ./
+COPY --from=build /app/.next/static ./.next/static
+COPY --from=build /app/public ./public
+RUN mkdir -p /app/.next/cache && chgrp -R 0 /app/.next/cache && chmod -R g=u /app/.next/cache
+USER 1001:0
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:3000/api/live').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+CMD ["sh", "-c", "HOSTNAME=0.0.0.0 exec node server.js"]

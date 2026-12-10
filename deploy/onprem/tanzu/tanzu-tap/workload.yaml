@@ -1,0 +1,51 @@
+# VMware Tanzu Application Platform (TAP) Cartographer Workload
+# Builds from Git or deploys a pre-built Harbor image through the TAP Supply Chain
+# (Scanning -> Image Signing -> Deliverable -> Knative / Contour).
+apiVersion: carto.run/v1alpha1
+kind: Workload
+metadata:
+  name: recruvault-app
+  namespace: recruvault
+  labels:
+    apps.tanzu.vmware.com/workload-type: web
+    apps.tanzu.vmware.com/has-tests: "true"
+    app.kubernetes.io/part-of: recruvault
+spec:
+  source:
+    image: harbor.corp.internal/recruvault/app@sha256:REPLACE_WITH_APP_DIGEST
+  serviceClaims:
+    - name: db
+      ref:
+        apiVersion: services.apps.tanzu.vmware.com/v1alpha1
+        kind: ClassClaim
+        name: recruvault-postgres
+  env:
+    - name: NODE_ENV
+      value: "production"
+    - name: STORAGE_PROVIDER
+      value: "s3"
+    - name: EMAIL_PROVIDER
+      value: "smtp"
+    - name: CLAMAV_HOST
+      value: "recruvault-clamav"
+    - name: CLAMAV_PORT
+      value: "3310"
+    - name: INNGEST_BASE_URL
+      value: "http://recruvault-inngest:8288"
+    - name: ALLOW_RECRUITER_SIGNUP
+      value: "false"
+    - name: TRUSTED_PROXY_HOPS
+      value: "1"
+  params:
+    - name: ports
+      value:
+        - port: 80
+          containerPort: 3000
+          name: http
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
+    limits:
+      cpu: "1000m"
+      memory: "2Gi"

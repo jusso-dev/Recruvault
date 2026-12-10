@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: recruvault-clamav
+  namespace: recruvault
+  labels:
+    app.kubernetes.io/name: recruvault-clamav
+    app.kubernetes.io/component: scanner
+    app.kubernetes.io/part-of: recruvault
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: recruvault-clamav
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: recruvault-clamav
+        app.kubernetes.io/component: scanner
+        app.kubernetes.io/part-of: recruvault
+    spec:
+      serviceAccountName: recruvault
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: clamav
+          image: clamav/clamav:1.5.4@sha256:638d90201ee7ee6a82d249a2fc23b132e578673b5f1f2766852b127676ca1ef6
+          ports:
+            - name: clamd
+              containerPort: 3310
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1536Mi"
+            limits:
+              cpu: "1000m"
+              memory: "2560Mi"
+          startupProbe:
+            tcpSocket:
+              port: clamd
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            failureThreshold: 24
+          livenessProbe:
+            tcpSocket:
+              port: clamd
+            periodSeconds: 30
+            failureThreshold: 5
+          volumeMounts:
+            - name: clamav-db
+              mountPath: /var/lib/clamav
+      volumes:
+        - name: clamav-db
+          emptyDir:
+            sizeLimit: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: recruvault-clamav
+  namespace: recruvault
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: recruvault-clamav
+  ports:
+    - name: clamd
+      port: 3310
+      targetPort: clamd
+      protocol: TCP

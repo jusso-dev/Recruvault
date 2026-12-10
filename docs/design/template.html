@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<title>$title$</title>
+<link rel="stylesheet" href="style.css">
+$if(running-title)$<style>@page { @top-left { content: "$running-title$"; } @bottom-left { content: "Version $version$ · $date$"; } }</style>$endif$
+</head>
+<body>
+
+<section class="cover">
+  <div class="cover-band"></div>
+  <div class="cover-brand-row">
+    <img class="cover-logo" src="../../public/brand/recruvault-mark.png" alt="Recruvault logo">
+    <div class="cover-tagline">Recruiter + Vault · Secure Hiring Workspace</div>
+  </div>
+  <p class="cover-kicker">$if(kicker)$$kicker$$else$Recruvault Deployment Documentation$endif$</p>
+  <h1 class="cover-title">Recruvault</h1>
+  <p class="cover-name">$if(subtitle)$$subtitle$$else$Enterprise Cloud &amp; On-Premises Architecture$endif$</p>
+  <p class="cover-sub">$if(note)$$note$$else$Self-hosted secure hiring workspace for cleared and government-adjacent recruitment$endif$</p>
+  <table class="cover-meta">
+    <tr><th>Document</th><td>$title$</td></tr>
+    <tr><th>Version</th><td>$version$</td></tr>
+    <tr><th>Date</th><td>$date$</td></tr>
+    <tr><th>Status</th><td>$status$</td></tr>
+    <tr><th>Classification</th><td>OFFICIAL: Sensitive (Maximum Handling)</td></tr>
+    <tr><th>Platform</th><td>Next.js 16 · PostgreSQL 16+ · ClamAV · Self-Hosted Inngest</td></tr>
+  </table>
+</section>
+
+<section class="control">
+$control$
+</section>
+
+<nav class="toc">
+<h2 class="toc-title">Contents</h2>
+$toc$
+</nav>
+
+<main>
+$body$
+</main>
+
+</body>
+</html>

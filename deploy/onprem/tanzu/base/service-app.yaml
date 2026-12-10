@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: recruvault-app
+  namespace: recruvault
+  labels:
+    app.kubernetes.io/name: recruvault-app
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: recruvault-app
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+      protocol: TCP

@@ -1,0 +1,12 @@
+# Tanzu Services Toolkit ClassClaim for VMware SQL with PostgreSQL.
+apiVersion: services.apps.tanzu.vmware.com/v1alpha1
+kind: ClassClaim
+metadata:
+  name: recruvault-postgres
+  namespace: recruvault
+spec:
+  classRef:
+    name: postgresql-unmanaged
+  parameters:
+    storageGB: 64
+    highAvailability: true

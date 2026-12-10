@@ -1,0 +1,23 @@
+[Unit]
+Description=Recruvault ClamAV clamd scanner (internal TCP 3310)
+After=network-online.target
+
+[Container]
+Image=docker.io/clamav/clamav:1.5.4@sha256:638d90201ee7ee6a82d249a2fc23b132e578673b5f1f2766852b127676ca1ef6
+ContainerName=recruvault-clamav
+Network=recruvault.network
+Volume=/var/lib/recruvault/clamav:/var/lib/clamav:Z
+HealthCmd=clamdcheck.sh
+HealthInterval=30s
+HealthTimeout=10s
+HealthRetries=10
+HealthStartPeriod=300s
+NoNewPrivileges=true
+
+[Service]
+Restart=always
+RestartSec=10
+TimeoutStartSec=360
+
+[Install]
+WantedBy=default.target

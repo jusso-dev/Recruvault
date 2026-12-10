@@ -1,0 +1,28 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: recruvault
+
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - configmap.yaml
+  - deployment-app.yaml
+  - service-app.yaml
+  - deployment-clamav.yaml
+  - deployment-inngest.yaml
+  - job-migrate.yaml
+  - pdb.yaml
+  - networkpolicy.yaml
+
+# Pin both images to immutable @sha256 digests in your Harbor / Quay registry:
+#   kustomize edit set image \
+#     recruvault-app=harbor.corp.internal/recruvault/app@sha256:... \
+#     recruvault-migrate=harbor.corp.internal/recruvault/migrate@sha256:...
+images:
+  - name: recruvault-app
+    newName: harbor.corp.internal/recruvault/app
+    digest: sha256:REPLACE_WITH_APP_DIGEST
+  - name: recruvault-migrate
+    newName: harbor.corp.internal/recruvault/migrate
+    digest: sha256:REPLACE_WITH_MIGRATE_DIGEST

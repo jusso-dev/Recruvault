@@ -3,6 +3,9 @@ import { randomUUID } from "node:crypto";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Resend } from "resend";
+import nodemailer, { type Transporter } from "nodemailer";
+import { EmailClient as AzureEmailClient } from "@azure/communication-email";
+import { DefaultAzureCredential } from "@azure/identity";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { deliveries, suppressions } from "@/db/schema";
@@ -11,7 +14,8 @@ import { getLogger } from "@/lib/logger";
 const log = getLogger("email");
 
 /**
- * Transactional email via Resend.
+ * Transactional email via Resend, enterprise SMTP relay (on-prem RHEL/Tanzu),
+ * or Microsoft Azure Communication Services (ACS) Email.
  *
  * Email is part of the security surface: authenticated sending domains
  * (SPF/DKIM/DMARC), consistent branding, links only to the Recruvault domain,
@@ -20,10 +24,73 @@ const log = getLogger("email");
  * are suppressed (see suppressions table, populated by the Resend webhook).
  */
 
+export type EmailProvider = "resend" | "smtp" | "acs";
+
+export function resolveEmailProvider(env: NodeJS.ProcessEnv = process.env): EmailProvider {
+  if (env.EMAIL_PROVIDER === "smtp" || env.EMAIL_PROVIDER === "acs" || env.EMAIL_PROVIDER === "resend") {
+    return env.EMAIL_PROVIDER;
+  }
+  if (env.RESEND_API_KEY) return "resend";
+  if (env.SMTP_HOST) return "smtp";
+  if (env.AZURE_COMMUNICATION_CONNECTION_STRING || env.AZURE_COMMUNICATION_ENDPOINT) return "acs";
+  return "resend";
+}
+
 let resend: Resend | undefined;
-function client() {
+function resendClient() {
   resend ??= new Resend(process.env.RESEND_API_KEY);
   return resend;
+}
+
+let smtpTransporter: Transporter | undefined;
+function smtpClient() {
+  if (smtpTransporter) return smtpTransporter;
+  const port = Number(process.env.SMTP_PORT ?? 587);
+  const secure = process.env.SMTP_SECURE === "true" || port === 465;
+  smtpTransporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port,
+    secure,
+    ...(process.env.SMTP_USER
+      ? { auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS ?? "" } }
+      : {}),
+    tls: {
+      rejectUnauthorized: process.env.SMTP_TLS_REJECT_UNAUTHORIZED !== "false",
+    },
+  });
+  return smtpTransporter;
+}
+
+let acsClient: AzureEmailClient | undefined;
+function azureEmailClient() {
+  if (acsClient) return acsClient;
+  const connectionString = process.env.AZURE_COMMUNICATION_CONNECTION_STRING;
+  const endpoint = process.env.AZURE_COMMUNICATION_ENDPOINT;
+  if (connectionString) {
+    acsClient = new AzureEmailClient(connectionString);
+  } else if (endpoint) {
+    const credential = new DefaultAzureCredential(
+      process.env.AZURE_CLIENT_ID
+        ? { managedIdentityClientId: process.env.AZURE_CLIENT_ID }
+        : undefined,
+    );
+    acsClient = new AzureEmailClient(endpoint, credential);
+  } else {
+    throw new Error("Email delivery is not configured.");
+  }
+  return acsClient;
+}
+
+/** Reset memoised email clients (used by unit tests). */
+export function _resetEmailClientsForTest(): void {
+  resend = undefined;
+  smtpTransporter = undefined;
+  acsClient = undefined;
+}
+
+function extractBareAddress(fromValue: string): string {
+  const match = fromValue.match(/<([^>]+)>/);
+  return (match ? match[1] : fromValue).trim();
 }
 
 export interface OrgSender {
@@ -47,6 +114,8 @@ export function fromAddress(org?: OrgSender): string {
   }
   const display = org ? `${org.senderName ?? org.orgName} via Recruvault` : "Recruvault";
   const address =
+    process.env.EMAIL_FROM ??
+    process.env.ACS_SENDER_ADDRESS ??
     process.env.RESEND_FROM_EMAIL ??
     (process.env.NODE_ENV === "production" ? `no-reply@${shared}` : "onboarding@resend.dev");
   return `${display} <${address}>`;
@@ -142,6 +211,57 @@ function renderText(c: EmailContent): string {
 export async function sendEmail(c: EmailContent): Promise<string | null> {
   if (await isSuppressed(c.to)) return null;
   if (await recordPlaywrightEmail(c)) return `playwright-${randomUUID()}`;
+
+  const provider = resolveEmailProvider();
+  const from = c.from ?? fromAddress();
+  const html = renderHtml(c);
+  const text = renderText(c);
+
+  if (provider === "smtp") {
+    if (!process.env.SMTP_HOST) {
+      if (process.env.NODE_ENV === "production") {
+        throw new Error("Email delivery is not configured.");
+      }
+      log.info({ subject: c.subject, delivery: "not-sent" }, "email (dev fallback, not sent)");
+      return null;
+    }
+    const info = await smtpClient().sendMail({
+      from,
+      to: c.to,
+      subject: c.subject,
+      html,
+      text,
+    });
+    return info.messageId ?? null;
+  }
+
+  if (provider === "acs") {
+    if (!process.env.AZURE_COMMUNICATION_CONNECTION_STRING && !process.env.AZURE_COMMUNICATION_ENDPOINT) {
+      if (process.env.NODE_ENV === "production") {
+        throw new Error("Email delivery is not configured.");
+      }
+      log.info({ subject: c.subject, delivery: "not-sent" }, "email (dev fallback, not sent)");
+      return null;
+    }
+    const senderAddress = process.env.ACS_SENDER_ADDRESS ?? extractBareAddress(from);
+    const poller = await azureEmailClient().beginSend({
+      senderAddress,
+      content: {
+        subject: c.subject,
+        plainText: text,
+        html,
+      },
+      recipients: {
+        to: [{ address: c.to }],
+      },
+    });
+    const result = await poller.pollUntilDone();
+    if (result.error) {
+      throw new Error(`Azure Communication Services email error: ${result.error.message}`);
+    }
+    return result.id ?? null;
+  }
+
   if (!process.env.RESEND_API_KEY) {
     if (process.env.NODE_ENV === "production") {
       throw new Error("Email delivery is not configured.");
@@ -150,12 +270,12 @@ export async function sendEmail(c: EmailContent): Promise<string | null> {
     log.info({ subject: c.subject, delivery: "not-sent" }, "email (dev fallback, not sent)");
     return null;
   }
-  const { data, error } = await client().emails.send({
-    from: c.from ?? fromAddress(),
+  const { data, error } = await resendClient().emails.send({
+    from,
     to: c.to,
     subject: c.subject,
-    html: renderHtml(c),
-    text: renderText(c),
+    html,
+    text,
   });
   if (error) throw new Error(`Resend error: ${error.message}`);
   return data?.id ?? null;

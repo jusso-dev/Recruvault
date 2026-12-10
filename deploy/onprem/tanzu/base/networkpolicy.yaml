@@ -1,0 +1,79 @@
+# Default-deny ingress + explicit allow rules for Tanzu Antrea / NSX-T / OpenShift OVN-Kubernetes.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: recruvault
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-to-app
+  namespace: recruvault
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: recruvault-app
+  policyTypes:
+    - Ingress
+  ingress:
+    # Project Contour / Tanzu ingress controller namespace
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tanzu-system-ingress
+      ports:
+        - protocol: TCP
+          port: 3000
+    # Self-hosted Inngest callbacks to /api/inngest
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: recruvault-inngest
+      ports:
+        - protocol: TCP
+          port: 3000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-app-to-clamav
+  namespace: recruvault
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: recruvault-clamav
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: recruvault-app
+      ports:
+        - protocol: TCP
+          port: 3310
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-app-to-inngest
+  namespace: recruvault
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: recruvault-inngest
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: recruvault-app
+      ports:
+        - protocol: TCP
+          port: 8288

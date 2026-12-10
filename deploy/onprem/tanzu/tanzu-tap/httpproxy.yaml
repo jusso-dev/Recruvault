@@ -1,0 +1,35 @@
+# Project Contour HTTPProxy for VMware Tanzu (TKG / vSphere with Tanzu / TAP).
+# Terminates TLS 1.2+ using a cert-manager / enterprise PKI Secret and sets
+# strict HSTS and proxy forwarding headers expected by Recruvault.
+apiVersion: projectcontour.io/v1
+kind: HTTPProxy
+metadata:
+  name: recruvault-proxy
+  namespace: recruvault
+spec:
+  virtualhost:
+    fqdn: recruvault.corp.internal
+    tls:
+      secretName: recruvault-tls
+      minimumProtocolVersion: "1.2"
+  routes:
+    - conditions:
+        - prefix: /
+      timeoutPolicy:
+        response: 60s
+        idle: 120s
+      responseHeadersPolicy:
+        set:
+          - name: Strict-Transport-Security
+            value: "max-age=63072000; includeSubDomains"
+          - name: X-Content-Type-Options
+            value: "nosniff"
+      services:
+        - name: recruvault-app
+          port: 3000
+          healthCheckPolicy:
+            path: /api/live
+            intervalSeconds: 15
+            timeoutSeconds: 5
+            unhealthyThresholdCount: 3
+            healthyThresholdCount: 2

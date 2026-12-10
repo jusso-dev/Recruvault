@@ -1,0 +1,22 @@
+# Reverse proxy TLS termination for Recruvault on RHEL 9
+# Place at /etc/caddy/Caddyfile (or mirror equivalent rules in nginx / HAProxy / F5 BIG-IP).
+recruvault.corp.internal {
+    # Enterprise PKI certificate (recommended for internal networks):
+    # tls /etc/pki/tls/certs/recruvault.crt /etc/pki/tls/private/recruvault.key
+
+    encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=63072000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    reverse_proxy 127.0.0.1:3000 {
+        header_up Host {host}
+        header_up X-Forwarded-Proto https
+        health_uri /api/live
+        health_interval 15s
+    }
+}

@@ -1,0 +1,20 @@
+# Red Hat OpenShift Route for Recruvault (RHEL UBI 9 container image on OCP 4.x).
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: recruvault
+  namespace: recruvault
+  annotations:
+    haproxy.router.openshift.io/hsts_header: "max-age=63072000;includeSubDomains"
+    haproxy.router.openshift.io/timeout: "60s"
+spec:
+  host: recruvault.apps.corp.internal
+  to:
+    kind: Service
+    name: recruvault-app
+    weight: 100
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

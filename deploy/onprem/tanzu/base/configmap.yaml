@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: recruvault-config
+  namespace: recruvault
+data:
+  NODE_ENV: "production"
+  APP_URL: "https://recruvault.corp.internal"
+  TRUSTED_DOMAINS: "recruvault.corp.internal"
+  API_CORS_ORIGINS: ""
+  TRUSTED_PROXY_HOPS: "1"
+  ALLOW_RECRUITER_SIGNUP: "false"
+  STORAGE_PROVIDER: "s3"
+  S3_BUCKET: "recruvault-documents"
+  S3_ENDPOINT: "https://s3.corp.internal:9000"
+  S3_FORCE_PATH_STYLE: "true"
+  S3_SERVER_SIDE_ENCRYPTION: "false"
+  S3_DELETE_ALL_VERSIONS: "true"
+  AWS_REGION: "ap-southeast-2"
+  CLAMAV_HOST: "recruvault-clamav"
+  CLAMAV_PORT: "3310"
+  EMAIL_PROVIDER: "smtp"
+  EMAIL_FROM: "no-reply@recruvault.corp.internal"
+  SHARED_SENDING_DOMAIN: "recruvault.corp.internal"
+  SMTP_HOST: "smtp-relay.corp.internal"
+  SMTP_PORT: "587"
+  SMTP_SECURE: "false"
+  INNGEST_BASE_URL: "http://recruvault-inngest:8288"
+  SMS_ENABLED: "false"
+  LOG_LEVEL: "info"

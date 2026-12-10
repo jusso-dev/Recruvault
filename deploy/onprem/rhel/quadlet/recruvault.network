@@ -1,0 +1,8 @@
+[Unit]
+Description=Recruvault internal Podman network
+
+[Network]
+NetworkName=recruvault-net
+Subnet=10.89.42.0/24
+Gateway=10.89.42.1
+Internal=false

@@ -1,0 +1,70 @@
+# Production on-premises Docker Compose overlay (zero SaaS dependencies).
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+#     -f deploy/onprem/compose/docker-compose.onprem.yml up -d
+#
+# Adds:
+#   - Self-hosted signed Inngest server (inngest start --no-ui) on internal network
+#   - Enterprise SMTP relay configuration (instead of Resend SaaS)
+#   - Optional Caddy TLS reverse proxy (profile: tls)
+
+services:
+  app:
+    environment:
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-smtp}
+      EMAIL_FROM: ${EMAIL_FROM:?set EMAIL_FROM}
+      SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      INNGEST_BASE_URL: http://inngest-server:8288
+      DATABASE_SSL_CA_FILE: ${DATABASE_SSL_CA_FILE:-}
+    depends_on:
+      inngest-server:
+        condition: service_started
+
+  inngest-server:
+    image: inngest/inngest:v1.46.0@sha256:9c4a2413bdbfa31a94ff54c32ae2dcc6613dbee84bc76db6cf6644d19e357e3e
+    command:
+      - inngest
+      - start
+      - --no-ui
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8288"
+      - --sdk-url
+      - http://app:3000/api/inngest
+      - --sqlite-dir
+      - /data
+    environment:
+      INNGEST_EVENT_KEY: ${INNGEST_EVENT_KEY:?set INNGEST_EVENT_KEY}
+      INNGEST_SIGNING_KEY: ${INNGEST_SIGNING_KEY:?set INNGEST_SIGNING_KEY}
+    volumes:
+      - inngest-data:/data
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.11.7-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
+    profiles: ["tls"]
+    ports:
+      - "443:443"
+      - "80:80"
+    volumes:
+      - ../rhel/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  inngest-data:
+  caddy-data:
+  caddy-config:

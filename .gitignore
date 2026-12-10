@@ -40,6 +40,9 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 !.env.example
+deploy/azure/.secrets.*
+deploy/onprem/rhel/.env*
+!deploy/onprem/rhel/env.rhel.example
 
 # vercel
 .vercel

@@ -1,0 +1,23 @@
+[Unit]
+Description=Recruvault PostgreSQL 17 database
+After=network-online.target
+
+[Container]
+Image=docker.io/library/postgres:17.12-alpine@sha256:34261f594522cf41dfcb76aefd42b9d201098b0e6b23c9c68733f169e4218b6f
+ContainerName=recruvault-db
+Network=recruvault.network
+EnvironmentFile=/etc/recruvault/recruvault.env
+Volume=/var/lib/recruvault/postgres:/var/lib/postgresql/data:Z
+HealthCmd=pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}
+HealthInterval=10s
+HealthTimeout=5s
+HealthRetries=10
+NoNewPrivileges=true
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=120
+
+[Install]
+WantedBy=default.target
