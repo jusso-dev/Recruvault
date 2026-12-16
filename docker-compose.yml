@@ -62,7 +62,7 @@ services:
     restart: "no"
 
   db:
-    image: postgres:17.12-alpine@sha256:34261f594522cf41dfcb76aefd42b9d201098b0e6b23c9c68733f169e4218b6f
+    image: postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
     environment:
       POSTGRES_USER: recruvault
       POSTGRES_PASSWORD: recruvault
