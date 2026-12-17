@@ -19,7 +19,7 @@ Complete reference architectures, hardened Red Hat UBI 9 container images, rootl
 | **Base container OS** | Red Hat UBI 9 (`Dockerfile.ubi9`) | Red Hat UBI 9 (`Dockerfile.ubi9`) | Alpine (`Dockerfile`) or UBI 9 | Alpine (`Dockerfile`) or UBI 9 |
 | **Ingress / TLS termination** | Caddy / NGINX / HAProxy / F5 | OpenShift `Route` (HAProxy) | Project Contour `HTTPProxy` (Envoy) + NSX ALB | Caddy / NGINX |
 | **Object Storage (`STORAGE_PROVIDER=s3`)** | MinIO container or NetApp StorageGRID / Ceph RGW | OpenShift Data Foundation (NooBaa/Ceph RGW) / MinIO | NetApp StorageGRID / Dell ECS / MinIO | Bundled MinIO or external S3 |
-| **Database** | Bundled PostgreSQL 17 or Enterprise HA PG | Crunchy Postgres / Enterprise HA PG | VMware SQL with PostgreSQL (`ClassClaim`) or Enterprise HA PG | Bundled PostgreSQL 17 or external PG |
+| **Database** | Bundled PostgreSQL 18 or Enterprise HA PG | Crunchy Postgres / Enterprise HA PG | VMware SQL with PostgreSQL (`ClassClaim`) or Enterprise HA PG | Bundled PostgreSQL 18 or external PG |
 | **Email (`EMAIL_PROVIDER=smtp`)** | Internal SMTP relay (Postfix / Exchange / Proofpoint) | Internal SMTP relay | Internal SMTP relay | Internal SMTP relay |
 | **Background Jobs** | Self-hosted `inngest start --no-ui` | Self-hosted `inngest start --no-ui` | Self-hosted `inngest start --no-ui` | Self-hosted `inngest start --no-ui` |
 | **Air-gapped capable** | Yes (Quay/Harbor + private CVD mirror) | Yes (Quay + private CVD mirror) | Yes (`imgpkg`/Harbor + private CVD mirror) | Yes |
