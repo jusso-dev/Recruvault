@@ -29,7 +29,7 @@ All workload containers run under a dedicated unprivileged Linux service account
 | `recruvault-migrate.service` | `Dockerfile.ubi9` (`migrate`) | `Type=oneshot`, `ReadOnly=true`, `DropCapability=ALL`, runs before `app` | Internal `recruvault-net` only |
 | `recruvault-inngest.service` | `inngest/inngest:v1.46.0@sha256:...` | Signed `inngest start --no-ui`, `DropCapability=ALL`, persistent SQLite volume `:Z` | Internal `recruvault-net` (`8288`) only |
 | `recruvault-clamav.service` | `clamav/clamav:1.5.4@sha256:...` | `clamd` `zINSTREAM` scanner, persistent signature volume `:Z` | Internal `recruvault-net` (`3310`) only |
-| `recruvault-db.service` | `postgres:17.12-alpine@sha256:...` *(or external enterprise PG)* | Persistent volume `:Z`, zero host port published | Internal `recruvault-net` (`5432`) only |
+| `recruvault-db.service` | `postgres:18.6-alpine@sha256:...` *(or external enterprise PG)* | Persistent volume `:Z`, zero host port published | Internal `recruvault-net` (`5432`) only |
 | `recruvault-minio.service` | `pgsty/minio@sha256:...` *(or NetApp StorageGRID / Ceph RGW)* | Private bucket, bucket-scoped app IAM user, zero host port published | Internal `recruvault-net` (`9000`) only |
 
 ---
