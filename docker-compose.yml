@@ -137,7 +137,7 @@ services:
   # reminders, retention purge). For production, use Inngest Cloud instead
   # and remove this service.
   inngest:
-    image: inngest/inngest:v1.58.0@sha256:1a81c85bef4870a8a408adab8b012e41b91dc8ff27021d235bb296c34bb7eab5
+    image: inngest/inngest:v1.60.0@sha256:46dd0f8bbc66964113abeeb7d2cabc378653ba406715682fcac3cf6df3b08256
     command: inngest dev -u http://app:3000/api/inngest --no-discovery
     ports:
       - "127.0.0.1:8288:8288"
