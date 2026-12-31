@@ -71,19 +71,19 @@
     },
     "esbuild": "0.28.2",
     "@sentry/bundler-plugins": {
-      "glob": "^14.0.3"
+      "glob": "^15.0.14"
     },
     "rimraf": {
-      "glob": "^14.0.3"
+      "glob": "^15.0.14"
     },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "^11.0.4"
+      "minimatch": "^11.0.31"
     },
     "readdir-glob": {
-      "minimatch": "^11.0.4"
+      "minimatch": "^11.0.31"
     },
     "archiver-utils": {
-      "glob": "^14.0.3"
+      "glob": "^15.0.14"
     }
   },
   "engines": {
